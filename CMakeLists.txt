@@ -99,7 +99,12 @@ install(EXPORT MAVLinkTargets
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/MAVLink
 )
 
-# For the build tree
+# For the build tree. MAVLinkConfig.cmake includes MAVLinkTargets.cmake, so
+# write one next to it.
+export(EXPORT MAVLinkTargets
+    FILE "${PROJECT_BINARY_DIR}/MAVLinkTargets.cmake"
+    NAMESPACE MAVLink::
+)
 configure_file(MAVLinkConfig.cmake.in
     "${PROJECT_BINARY_DIR}/MAVLinkConfig.cmake" @ONLY)
 # For the install tree
