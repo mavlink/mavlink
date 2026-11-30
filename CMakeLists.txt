@@ -32,7 +32,15 @@ option(MAVLINK_ENABLE_CXX "Also generate and install the C++11 (*.hpp) headers" 
 
 set(EXAMPLE_HEADER ${CMAKE_CURRENT_BINARY_DIR}/include/mavlink/${MAVLINK_DIALECT}/mavlink.h)
 
-if (MAVLINK_ENABLE_CXX)
+# mavgen's C++11 generator only supports MAVLink 2, so a MAVLink 1 build
+# generates only the C headers.
+set(GENERATE_CXX ${MAVLINK_ENABLE_CXX})
+if (GENERATE_CXX AND MAVLINK_VERSION VERSION_LESS 2.0)
+    message(STATUS "Not generating the C++11 headers: they need MAVLINK_VERSION 2.0")
+    set(GENERATE_CXX OFF)
+endif()
+
+if (GENERATE_CXX)
     set(GENERATE_CXX_COMMAND
         COMMAND ${CMAKE_COMMAND} -E env "PYTHONPATH=${CMAKE_CURRENT_BINARY_DIR}/pip-dependencies/" ${Python_EXECUTABLE}
         -m pymavlink.tools.mavgen
