@@ -79,6 +79,7 @@ include(GNUInstallDirs)
 
 target_include_directories(mavlink
     INTERFACE
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 
