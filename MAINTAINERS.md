@@ -7,6 +7,7 @@ The people listed here look after the [mavlink/mavlink](https://github.com/mavli
 | Hamish Willee | [@hamishwillee](https://github.com/hamishwillee) |
 | Peter Barker | [@peterbarker](https://github.com/peterbarker) |
 | Julian Oes | [@julianoes](https://github.com/julianoes) |
+| Matthias Grob | [@MaEtUgR](https://github.com/MaEtUgR) |
 
 ## Getting in touch
 
