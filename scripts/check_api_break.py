@@ -9,6 +9,13 @@ This script checks for the following changes:
 
 * Break: Field type, message ID, or enum value mutations
 
+* Break: Addition of a field ahead of <extensions/> in an existing message
+       <field type="float" name="yawspeed">Yaw angular speed</field>
++      <field type="float" name="tilt">Tilt angle</field>
+       <extensions/>
+
+* Allow: Addition of a field after <extensions/>
+
 * Allow: Removal/Addition of messages and enums
 -    <message id="67" name="DATA_STREAM">
 -      <description>Data stream status information.</description>
@@ -108,10 +115,22 @@ def type_length(field_type: Optional[str]) -> Optional[int]:
     return TYPE_LENGTHS.get(base + "_t")
 
 
+# Advice for an unknown field type in the new revision. The base revision is
+# not given it: mavgen in CI keeps such types off master, so a bad type there
+# means this change is the fix.
+FIX_TYPE_ADVICE = (
+    "Fix the type in the XML, or add it to TYPE_LENGTHS if the generator now "
+    "supports it"
+)
+
+
 def collect_names(root: etree._Element) -> Tuple[Dict[NameKey, bool], Dict[NameKey, Dict[str, Any]]]:
-    """Collect names and wire-critical attributes (id, type, value) from a MAVLink XML root."""
+    """Collect names and wire-critical attributes (id, type, value) from a MAVLink XML root.
+
+    Raises ValueError naming every field whose size is unknown."""
     names = {}
     attrs = {}
+    bad_fields: List[str] = []
 
     for enum in root.findall(".//enum"):
         enum_name = enum.get("name")
@@ -170,14 +189,24 @@ def collect_names(root: etree._Element) -> Tuple[Dict[NameKey, bool], Dict[NameK
                 field_attrs["extension_index"] = extension_index
                 extension_index += 1
             else:
+                # Without a size the field cannot be placed in a size class,
+                # and a reorder involving it would go unreported, so stop.
                 length = type_length(field_type)
-                if length is not None:
-                    position = size_group_counts.get(length, 0)
-                    field_attrs["size_group_index"] = position
-                    size_group_counts[length] = position + 1
+                if length is None:
+                    if field_type is None:
+                        problem = "has no type attribute"
+                    else:
+                        problem = f"has unknown type {field_type!r}"
+                    bad_fields.append(f"Field {message_name}.{field_name} {problem}")
+                    continue
+                position = size_group_counts.get(length, 0)
+                field_attrs["size_group_index"] = position
+                size_group_counts[length] = position + 1
             if field_attrs:
                 attrs[field_key] = field_attrs
 
+    if bad_fields:
+        raise ValueError("; ".join(bad_fields))
     return names, attrs
 
 
@@ -471,6 +500,42 @@ def find_mutations(
     return mutation_descs
 
 
+def find_added_wire_fields(
+    old_names: Dict[NameKey, bool],
+    new_names: Dict[NameKey, bool],
+    new_attrs: Dict[NameKey, Dict[str, Any]],
+) -> List[str]:
+    """Return descriptions for fields added ahead of <extensions/> in an existing message.
+
+    CRC_EXTRA is computed over the non-extension fields' types and names, so a
+    field added before the marker changes it, and every peer built against the
+    old definition then drops the message outright. It also shifts the payload
+    offset of every field the generator sorts after it.
+
+    Appending after <extensions/> is the supported way to grow a released
+    message: extension fields are excluded from CRC_EXTRA and land past the
+    old payload, so an old peer keeps parsing what it already understood.
+    Those additions are not reported.
+
+    Fields of a message that is itself new belong to that new message rather
+    than to a released one, and adding a whole message is already allowed, so
+    they are skipped too.
+    """
+    addition_descs: List[str] = []
+    for key, is_wip in new_names.items():
+        if not isinstance(key, FieldKey):
+            continue
+        if key in old_names or is_wip:
+            continue
+        if key.message not in old_names or old_names.get(key.message):
+            continue
+        # No extension_index means the field sits ahead of the marker.
+        if "extension_index" in (new_attrs.get(key) or {}):
+            continue
+        addition_descs.append(describe_key(key))
+    return addition_descs
+
+
 # Identifies the bot's own comment across runs so it can be updated in place
 # instead of accumulating a new comment on every push. Must stay in sync with
 # the marker check in post_api_break_comment.yml.
@@ -480,8 +545,11 @@ COMMENT_MARKER = "<!-- mavlink-api-break-check -->"
 def build_removal_comment(
     removed_by_file: Dict[str, List[NameKey]],
     mutations_by_file: Optional[Dict[str, List[str]]] = None,
+    additions_by_file: Optional[Dict[str, List[str]]] = None,
+    unchecked_by_file: Optional[Dict[str, List[str]]] = None,
 ) -> str:
-    """Format a PR comment listing removed messages/enums and attribute mutations."""
+    """Format a PR comment listing removed messages/enums, attribute mutations,
+    wire-breaking field additions and files that could not be checked."""
     lines: List[str] = [COMMENT_MARKER, ""]
 
     if removed_by_file:
@@ -500,8 +568,35 @@ def build_removal_comment(
                 lines.append(f"  - Changed {desc}")
         lines.append("")
 
-    lines.append("If these changes are intentional, please confirm in the PR.")
-    return "\n".join(lines)
+    if additions_by_file:
+        lines.extend([
+            "Detected fields added ahead of `<extensions/>` in an existing message. "
+            "This changes the message's CRC_EXTRA, so peers built against the previous "
+            "definition will drop it. Add the field after `<extensions/>` instead, "
+            "adding the marker if the message has none. A renamed field also appears "
+            "here; renaming a field is a break either way:",
+            "",
+        ])
+        for xml in sorted(additions_by_file):
+            lines.append(f"- `{xml}`")
+            for desc in additions_by_file[xml]:
+                lines.append(f"  - Added {desc}")
+        lines.append("")
+
+    # The confirm line is about the changes above, so it goes before the
+    # unchecked files rather than reading as a request to confirm them.
+    if removed_by_file or mutations_by_file or additions_by_file:
+        lines.extend(["If these changes are intentional, please confirm in the PR.", ""])
+
+    if unchecked_by_file:
+        lines.extend(["Could not check these files, so breaking changes in them may be missed:", ""])
+        for xml in sorted(unchecked_by_file):
+            lines.append(f"- `{xml}`")
+            for error in unchecked_by_file[xml]:
+                lines.append(f"  - {error}")
+        lines.append("")
+
+    return "\n".join(lines).rstrip("\n")
 
 
 def main() -> None:
@@ -522,30 +617,44 @@ def main() -> None:
 
     removals_for_comment: Dict[str, List[NameKey]] = {}
     mutations_for_comment: Dict[str, List[str]] = {}
+    additions_for_comment: Dict[str, List[str]] = {}
     breaking_by_file: Dict[str, List[str]] = {}
+    unchecked_by_file: Dict[str, List[str]] = {}
 
     for xml in xml_files:
         if xml.endswith("development.xml"):
             continue
 
+        # Both revisions are read as bytes so that lxml decodes them from the
+        # XML declaration; bad encoding then fails as an XMLSyntaxError below.
         try:
-            old_content = subprocess.check_output(
-                ["git", "show", f"{base}:{xml}"], text=True
-            )
+            old_content = subprocess.check_output(["git", "show", f"{base}:{xml}"])
         except subprocess.CalledProcessError:
             continue  # new file, nothing to compare against
 
         try:
-            new_content = open(xml).read()
+            with open(xml, "rb") as f:
+                new_content = f.read()
         except FileNotFoundError:
             print(f"Skipped {xml}: removed since base.")
             continue
 
-        old_root = parse_xml(old_content)
-        new_root = parse_xml(new_content)
-
-        old_names, old_attrs = collect_names(old_root)
-        new_names, new_attrs = collect_names(new_root)
+        # A file that cannot be read is reported and fails the run, but the
+        # other files are still checked so their breaks are not hidden.
+        errors: List[str] = []
+        try:
+            old_names, old_attrs = collect_names(parse_xml(old_content))
+        except (ValueError, etree.XMLSyntaxError) as err:
+            errors.append(f"base revision {base}: {err}")
+        try:
+            new_names, new_attrs = collect_names(parse_xml(new_content))
+        except etree.XMLSyntaxError as err:
+            errors.append(f"new revision: {err}")
+        except ValueError as err:
+            errors.append(f"new revision: {err}. {FIX_TYPE_ADVICE}")
+        if errors:
+            unchecked_by_file[xml] = errors
+            continue
 
         # If field is not in new names, it was removed
         removed = [n for n in old_names if n not in new_names]
@@ -572,10 +681,18 @@ def main() -> None:
         if mutation_descs:
             mutations_for_comment[xml] = mutation_descs
 
+        # Check for fields added ahead of <extensions/> in an existing message.
+        addition_descs = find_added_wire_fields(old_names, new_names, new_attrs)
+        for desc in addition_descs:
+            breaking_descs.append(f"Added {desc} before <extensions/>")
+
+        if addition_descs:
+            additions_for_comment[xml] = addition_descs
+
         if breaking_descs:
             breaking_by_file[xml] = breaking_descs
 
-    if removals_for_comment or mutations_for_comment:
+    if removals_for_comment or mutations_for_comment or additions_for_comment or unchecked_by_file:
         if removals_for_comment:
             print("Message or enum removals detected.")
             for xml, removals in removals_for_comment.items():
@@ -588,14 +705,31 @@ def main() -> None:
                 print(f" - {xml}:")
                 for desc in descs:
                     print(f"   - {desc}")
+        for xml, errors in unchecked_by_file.items():
+            print(f"Could not check {xml}:")
+            for error in errors:
+                print(f" - {error}")
 
-        write_pr_comment_artifact(build_removal_comment(removals_for_comment, mutations_for_comment))
+        if additions_for_comment:
+            print("Fields added ahead of <extensions/> in an existing message detected.")
+            for xml, descs in additions_for_comment.items():
+                print(f" - {xml}:")
+                for desc in descs:
+                    print(f"   - {desc}")
+
+        write_pr_comment_artifact(
+            build_removal_comment(
+                removals_for_comment, mutations_for_comment, additions_for_comment, unchecked_by_file
+            )
+        )
 
     if breaking_by_file:
         for xml, descs in breaking_by_file.items():
             print(f"Name removals/changes detected in {xml}:")
             for desc in descs:
                 print(f" - {desc}")
+
+    if breaking_by_file or unchecked_by_file:
         sys.exit(1)
 
 if __name__ == "__main__":
