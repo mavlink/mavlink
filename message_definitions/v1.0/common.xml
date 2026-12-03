@@ -2259,13 +2259,15 @@
         <param index="4" label="Direction accuracy" units="deg">Estimated 1 sigma accuracy of wind direction. Set to NaN if unknown.</param>
       </entry>
       <entry value="43006" name="MAV_CMD_ESTIMATOR_SENSOR_ENABLE" hasLocation="false" isDestination="false" command="true">
-        <description>Enable or disable a specific estimator sensor fusion source at runtime.
+        <description>Enable or disable a specific estimator sensor fusion sources at runtime.
           This allows a GCS or companion computer to dynamically control which sensors the estimator fuses without changing parameters.
+          Multiple commands can be stacked together and the final changes applied atomically through the usage of ESTIMATOR_SENSOR_FUSION_ACTION.
         </description>
         <param index="1" label="Source" enum="ESTIMATOR_SENSOR_FUSION_SOURCE">Sensor fusion source type.</param>
-        <param index="2" label="Instance" minValue="0" increment="1">Sensor instance (0-based, for multi-instance).</param>
-        <param index="3" label="Enable" enum="MAV_BOOL">Enable (1) or Disable (0) the source.</param>
+        <param index="2" label="Instance mask" minValue="0" increment="1" maxValue="255">Mask to select which sensor instances to control.</param>
+        <param index="3" label="Enable mask" minValue="0" increment="1" maxValue="255">Mask to enable or disable the selected sensor instances</param>
         <param index="4" label="Estimator Instance" default="0" minValue="0" increment="1">Estimator instance (0-based, for systems with multiple estimators).</param>
+        <param index="5" label="Action" enum="ESTIMATOR_SENSOR_FUSION_ACTION">Action to perform.</param>
       </entry>
       <!-- END of payload range (30000 to 30999) -->
       <!-- BEGIN user defined range (31000 to 31999) -->
@@ -3378,6 +3380,21 @@
       </entry>
       <entry value="8" name="ESTIMATOR_SENSOR_FUSION_SOURCE_RANGING_BEACON">
         <description>Ranging Beacon</description>
+      </entry>
+    </enum>
+    <enum name="ESTIMATOR_SENSOR_FUSION_ACTION">
+      <description>Estimator sensor fusion action types. Used in MAV_CMD_ESTIMATOR_SENSOR_ENABLE. Stack is always cleared after an apply command.</description>
+      <entry value="0" name="ESTIMATOR_SENSOR_FUSION_ACTION_ADD">
+        <description>Stack the enable/disable actions on top of the currently cached ones. No changes are applied.</description>
+      </entry>
+      <entry value="1" name="ESTIMATOR_SENSOR_FUSION_ACTION_APPLY">
+        <description>Apply the currently cached changes.</description>
+      </entry>
+      <entry value="2" name="ESTIMATOR_SENSOR_FUSION_ACTION_CLEAR">
+        <description>Clears the currnt stash of changes and starts a new one. No changes are applied.</description>
+      </entry>
+      <entry value="3" name="ESTIMATOR_SENSOR_FUSION_ACTION_CLEAR_AND_APPLY">
+        <description>Clear the cache, add the actions and apply them.</description>
       </entry>
     </enum>
     <!-- motor test type enum -->
