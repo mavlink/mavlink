@@ -6923,8 +6923,8 @@
     <message id="259" name="CAMERA_INFORMATION">
       <description>Information about a camera. Can be requested with a MAV_CMD_REQUEST_MESSAGE command.</description>
       <field type="uint32_t" name="time_boot_ms" units="ms">Timestamp (time since system boot).</field>
-      <field type="uint8_t[32]" name="vendor_name">Name of the camera vendor</field>
-      <field type="uint8_t[32]" name="model_name">Name of the camera model</field>
+      <field type="uint8_t[32]" name="vendor_name">Name of the camera vendor. NULL terminated if shorter than 32 chars, WITHOUT NULL termination if exactly 32 chars: receivers have to copy it into a 32+1 byte buffer and terminate it before using it as a string.</field>
+      <field type="uint8_t[32]" name="model_name">Name of the camera model. NULL terminated if shorter than 32 chars, WITHOUT NULL termination if exactly 32 chars: receivers have to copy it into a 32+1 byte buffer and terminate it before using it as a string.</field>
       <field type="uint32_t" name="firmware_version" invalid="0">Version of the camera firmware, encoded as: `(Dev &amp; 0xff) &lt;&lt; 24 + (Patch &amp; 0xff) &lt;&lt; 16 + (Minor &amp; 0xff) &lt;&lt; 8 + (Major &amp; 0xff)`. Use 0 if not known.</field>
       <field type="float" name="focal_length" units="mm" invalid="NaN">Focal length. Use NaN if not known.</field>
       <field type="float" name="sensor_size_h" units="mm" invalid="NaN">Image sensor size horizontal. Use NaN if not known.</field>
@@ -6997,7 +6997,7 @@
       <field type="float[4]" name="q">Quaternion of camera orientation (w, x, y, z order, zero-rotation is 1, 0, 0, 0)</field>
       <field type="int32_t" name="image_index">Zero based index of this image (i.e. a new image will have index CAMERA_CAPTURE_STATUS.image count -1)</field>
       <field type="int8_t" name="capture_result" enum="MAV_BOOL">Image was captured successfully (MAV_BOOL_TRUE). Values not equal to 0 or 1 are invalid.</field>
-      <field type="char[205]" name="file_url">URL of image taken. Either local storage or http://foo.jpg if camera provides an HTTP interface.</field>
+      <field type="char[205]" name="file_url">URL of image taken. Either local storage or http://foo.jpg if camera provides an HTTP interface. NULL terminated if shorter than 205 chars, WITHOUT NULL termination if exactly 205 chars: receivers have to copy it into a 205+1 byte buffer and terminate it before using it as a string.</field>
     </message>
     <message id="264" name="FLIGHT_INFORMATION">
       <description>Flight information.
@@ -7059,8 +7059,8 @@
       <field type="uint32_t" name="bitrate" units="bits/s">Bit rate.</field>
       <field type="uint16_t" name="rotation" units="deg">Video image rotation clockwise.</field>
       <field type="uint16_t" name="hfov" units="deg">Horizontal Field of view.</field>
-      <field type="char[32]" name="name">Stream name.</field>
-      <field type="char[160]" name="uri">Video stream URI (TCP, RTSP or SRT URI ground station should connect to) or port number (UDP port ground station should listen to).</field>
+      <field type="char[32]" name="name">Stream name. NULL terminated if shorter than 32 chars, WITHOUT NULL termination if exactly 32 chars: receivers have to copy it into a 32+1 byte buffer and terminate it before using it as a string.</field>
+      <field type="char[160]" name="uri">Video stream URI (TCP, RTSP or SRT URI ground station should connect to) or port number (UDP port ground station should listen to). NULL terminated if shorter than 160 chars, WITHOUT NULL termination if exactly 160 chars: receivers have to copy it into a 160+1 byte buffer and terminate it before using it as a string.</field>
       <extensions/>
       <field type="uint8_t" name="encoding" enum="VIDEO_STREAM_ENCODING">Encoding of stream.</field>
       <field type="uint8_t" name="camera_device_id" default="0" minValue="0" maxValue="6">Camera id of a non-MAVLink camera attached to an autopilot (1-6).  0 if the component is a MAVLink camera (with its own component id).</field>
@@ -7177,9 +7177,9 @@
     <message id="283" name="GIMBAL_DEVICE_INFORMATION">
       <description>Information about a low level gimbal. This message should be requested by the gimbal manager or a ground station using MAV_CMD_REQUEST_MESSAGE. The maximum angles and rates are the limits by hardware. However, the limits by software used are likely different/smaller and dependent on mode/settings/etc..</description>
       <field type="uint32_t" name="time_boot_ms" units="ms">Timestamp (time since system boot).</field>
-      <field type="char[32]" name="vendor_name">Name of the gimbal vendor.</field>
-      <field type="char[32]" name="model_name">Name of the gimbal model.</field>
-      <field type="char[32]" name="custom_name">Custom name of the gimbal given to it by the user.</field>
+      <field type="char[32]" name="vendor_name">Name of the gimbal vendor. NULL terminated if shorter than 32 chars, WITHOUT NULL termination if exactly 32 chars: receivers have to copy it into a 32+1 byte buffer and terminate it before using it as a string.</field>
+      <field type="char[32]" name="model_name">Name of the gimbal model. NULL terminated if shorter than 32 chars, WITHOUT NULL termination if exactly 32 chars: receivers have to copy it into a 32+1 byte buffer and terminate it before using it as a string.</field>
+      <field type="char[32]" name="custom_name">Custom name of the gimbal given to it by the user. NULL terminated if shorter than 32 chars, WITHOUT NULL termination if exactly 32 chars: receivers have to copy it into a 32+1 byte buffer and terminate it before using it as a string.</field>
       <field type="uint32_t" name="firmware_version">Version of the gimbal firmware, encoded as: `(Dev &amp; 0xff) &lt;&lt; 24 + (Patch &amp; 0xff) &lt;&lt; 16 + (Minor &amp; 0xff) &lt;&lt; 8 + (Major &amp; 0xff)`.</field>
       <field type="uint32_t" name="hardware_version">Version of the gimbal hardware, encoded as: `(Dev &amp; 0xff) &lt;&lt; 24 + (Patch &amp; 0xff) &lt;&lt; 16 + (Minor &amp; 0xff) &lt;&lt; 8 + (Major &amp; 0xff)`.</field>
       <field type="uint64_t" name="uid" invalid="0">UID of gimbal hardware (0 if unknown).</field>
