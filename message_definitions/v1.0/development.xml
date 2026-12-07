@@ -482,12 +482,13 @@
         <description>Apply the currently cached changes.</description>
       </entry>
       <entry value="2" name="ESTIMATOR_SENSOR_FUSION_ACTION_CLEAR">
-        <description>Clears the currnt stash of changes and starts a new one. No changes are applied.</description>
+        <description>Clears the current stash of changes and starts a new one. No changes are applied.</description>
       </entry>
       <entry value="3" name="ESTIMATOR_SENSOR_FUSION_ACTION_CLEAR_AND_APPLY">
         <description>Clear the cache, add the actions and apply them.</description>
       </entry>
-    </enum><enum name="MAV_MANUAL_INPUT_SOURCE">
+    </enum>
+    <enum name="MAV_MANUAL_INPUT_SOURCE">
       <wip since="2026-08"/>
       <!-- This enum is work-in-progress and it can therefore change. It should NOT be used in stable production environments. -->
       <description>Source of manual control input currently selected by the autopilot's manual control arbitration.</description>
@@ -820,7 +821,7 @@
       <wip since="2026-03"/>
       <!-- This message is work-in-progress and it can therefore change. It should NOT be used in stable production environments. -->
       <description>Status of estimator sensor fusion sources. Each array is indexed by ESTIMATOR_SENSOR_FUSION_SOURCE. Each element of intended and active is a per-instance bitmask (bit 0 = instance 0, etc.). For single-instance sources only bit 0 is used. For multi-instance sources like AGP, multiple bits may be set.</description>
-      <field type="unit8_t" name="estimator_instance" default="0" minValue="0" increment="1"> Estimator instance that is reporting its fusion status.</field>
+      <field type="uint8_t" name="estimator_instance" default="0" minValue="0" increment="1">Estimator instance that is reporting its fusion status.</field>
       <field type="uint8_t[9]" name="intended">Per-source instance bitmask of sensors the estimator intends to fuse (reflects CTRL params with runtime overrides via MAV_CMD_ESTIMATOR_SENSOR_ENABLE).</field>
       <field type="uint8_t[9]" name="active">Per-source instance bitmask of sensors the estimator is actively fusing.</field>
       <field type="float[9]" name="test_ratio" invalid="[NaN]">Lowest per-source normalized innovation test ratio among the active instances. NaN if not available.</field>
