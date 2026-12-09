@@ -3314,6 +3314,9 @@
       <entry value="8" name="NAV_CONTROLLER_SETPOINT_FLAGS_SPEED_VALID">
         <description>The speed setpoint in nav_speed is valid and controlled.</description>
       </entry>
+      <entry value="16" name="NAV_CONTROLLER_SETPOINT_FLAGS_ALTITUDE_ABOVE_TERRAIN">
+        <description>nav_alt is altitude above terrain, not MSL. Only meaningful if NAV_CONTROLLER_SETPOINT_FLAGS_ALTITUDE_VALID is also set.</description>
+      </entry>
     </enum>
     <enum name="NAV_CONTROLLER_SPEED_TYPE">
       <wip since="2026-11"/>
@@ -5664,7 +5667,7 @@
       <field type="uint8_t" name="setpoint_flags" enum="NAV_CONTROLLER_SETPOINT_FLAGS">Flags indicating which fields contain valid data and are being controlled in the indicated way.</field>
       <field type="uint8_t" name="speed_type" enum="NAV_CONTROLLER_SPEED_TYPE">Type of speed in nav_speed.</field>
       <field type="int16_t" name="nav_heading" units="deg" minValue="0" maxValue="360">Current desired heading (direction the vehicle is pointing) in compass units (0=true north). Set NAV_CONTROLLER_SETPOINT_FLAGS_HEADING_VALID in setpoint_flags if this contains valid data (if not, set field to 0).</field>
-      <field type="float" name="nav_alt" units="m">Current altitude setpoint (MSL), i.e. the value alt_error is measured against (nav_alt = current altitude + alt_error). This is an intermediate setpoint that may be rate-limited or ramped, not the final target altitude of the waypoint or command. Set NAV_CONTROLLER_SETPOINT_FLAGS_ALTITUDE_VALID in setpoint_flags if this contains valid data (if not, set field to 0).</field>
+      <field type="float" name="nav_alt" units="m">Current altitude setpoint, i.e. the value alt_error is measured against (nav_alt = current altitude + alt_error). This is MSL, or altitude above terrain if NAV_CONTROLLER_SETPOINT_FLAGS_ALTITUDE_ABOVE_TERRAIN is set. This is an intermediate setpoint that may be rate-limited or ramped, not the final target altitude of the waypoint or command. Set NAV_CONTROLLER_SETPOINT_FLAGS_ALTITUDE_VALID in setpoint_flags if this contains valid data (if not, set field to 0).</field>
       <field type="float" name="nav_speed" units="m/s">Current speed setpoint, of the type given in speed_type. This is an intermediate setpoint that may be rate-limited or ramped, not the final commanded or cruise speed. Negative values indicate reversing. Set NAV_CONTROLLER_SETPOINT_FLAGS_SPEED_VALID in setpoint_flags if this contains valid data (if not, set field to 0).</field>
     </message>
     <message id="63" name="GLOBAL_POSITION_INT_COV">
