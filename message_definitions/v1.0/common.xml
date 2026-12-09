@@ -3303,7 +3303,7 @@
       <!-- This enum is work-in-progress and it can therefore change. It should NOT be used in stable production environments. -->
       <description>Flags in NAV_CONTROLLER_OUTPUT indicating which setpoints are valid and currently tracked by the navigation controller.</description>
       <entry value="1" name="NAV_CONTROLLER_SETPOINT_FLAGS_COURSE_VALID">
-        <description>nav_bearing is the desired course over ground and is being controlled. If not set, nav_bearing may be either desired heading or course (implementation dependent).</description>
+        <description>The course setpoint in nav_bearing is valid and controlled.</description>
       </entry>
       <entry value="2" name="NAV_CONTROLLER_SETPOINT_FLAGS_HEADING_VALID">
         <description>The heading setpoint in nav_heading is valid and controlled.</description>
@@ -5654,7 +5654,7 @@
       <description>The state of the navigation and position controller.</description>
       <field type="float" name="nav_roll" units="deg">Current desired roll</field>
       <field type="float" name="nav_pitch" units="deg">Current desired pitch</field>
-      <field type="int16_t" name="nav_bearing" units="deg">Current desired heading or course. If NAV_CONTROLLER_SETPOINT_FLAGS_COURSE_VALID is set, this must be the desired course over ground (direction of travel).</field>
+      <field type="int16_t" name="nav_bearing" units="deg">Current desired course over ground (direction of travel). Set NAV_CONTROLLER_SETPOINT_FLAGS_COURSE_VALID in setpoint_flags if this contains valid data. Receivers should only rely on this when the flag is set: older senders may send the desired heading here.</field>
       <field type="int16_t" name="target_bearing" units="deg">Bearing to current waypoint/target</field>
       <field type="uint16_t" name="wp_dist" units="m">Distance to active waypoint</field>
       <field type="float" name="alt_error" units="m">Current altitude error: desired altitude minus current altitude (positive when the vehicle is below its desired altitude).</field>
