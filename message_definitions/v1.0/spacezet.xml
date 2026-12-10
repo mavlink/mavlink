@@ -1,0 +1,133 @@
+<?xml version="1.0"?>
+<!--
+SZ-Link: SpaceZet SDR link protocol, based on the MAVLink 2 frame format.
+Range of IDs:
+  messages: 54000 - 54099
+  commands: 54000 - 54099
+Documentation:
+  SZ-Link adds a Logical Channel ID (LCID) and a security flag byte (SEC) to the
+  MAVLink 2 frame so that RC, telemetry and video can be multiplexed on one SDR link.
+  Dialect name is "spacezet"; the protocol and generated C API are "szlink" (see szlink/README.md).
+-->
+<mavlink>
+  <include>common.xml</include>
+  <enums>
+    <enum name="SZ_LCID">
+      <description>SZ-Link logical channel, carried in the LCID byte of every SZ-Link frame. Lower values have higher QoS priority.</description>
+      <entry value="0" name="SZ_LCID_RC">
+        <description>RC uplink (SZ_RC_CMD), 50-150 Hz, latency below 20 ms.</description>
+      </entry>
+      <entry value="1" name="SZ_LCID_TELEMETRY">
+        <description>Telemetry: standard SZLink messages (HEARTBEAT, GPS_RAW_INT, SYS_STATUS, ATTITUDE, BATTERY_STATUS, ...).</description>
+      </entry>
+      <entry value="2" name="SZ_LCID_VIDEO">
+        <description>Video downlink (SZ_VIDEO_PKT).</description>
+      </entry>
+    </enum>
+    <enum name="SZ_SEC_FLAGS" bitmask="true">
+      <description>Flags carried in the SEC byte of every SZ-Link frame. Bits 1-2 hold the key epoch (0-3, the 30 s key ratchet step modulo 4). When SZ_SEC_FLAGS_ENCRYPTED or SZ_SEC_FLAGS_SIGNED is set, an authentication tag (8 bytes on SZ_LCID_RC, 16 bytes otherwise) follows the SEC byte.</description>
+      <entry value="1" name="SZ_SEC_FLAGS_ENCRYPTED">
+        <description>Payload is encrypted and authenticated (ChaCha20-Poly1305).</description>
+      </entry>
+      <entry value="2" name="SZ_SEC_FLAGS_EPOCH_BIT0">
+        <description>Key epoch, bit 0.</description>
+      </entry>
+      <entry value="4" name="SZ_SEC_FLAGS_EPOCH_BIT1">
+        <description>Key epoch, bit 1.</description>
+      </entry>
+      <entry value="8" name="SZ_SEC_FLAGS_FEC">
+        <description>Frame is sent inside a Reed-Solomon FEC envelope (video channel).</description>
+      </entry>
+      <entry value="16" name="SZ_SEC_FLAGS_SIGNED">
+        <description>Payload is sent in clear but authenticated (signed) with a tag.</description>
+      </entry>
+    </enum>
+    <enum name="SZ_PAIR_RESULT">
+      <description>Result of an SZ_PAIR_REQUEST.</description>
+      <entry value="0" name="SZ_PAIR_RESULT_ACCEPTED">
+        <description>The ground station is now the paired one; public_key is the vehicle's identity.</description>
+      </entry>
+      <entry value="1" name="SZ_PAIR_RESULT_NOT_PAIRING">
+        <description>The port is not in pairing mode (set it on the vehicle first).</description>
+      </entry>
+      <entry value="2" name="SZ_PAIR_RESULT_ARMED">
+        <description>The vehicle is armed.</description>
+      </entry>
+      <entry value="3" name="SZ_PAIR_RESULT_BAD_SIGNATURE">
+        <description>The request's signature does not match its public key.</description>
+      </entry>
+      <entry value="4" name="SZ_PAIR_RESULT_FAILED">
+        <description>The vehicle could not store the keys.</description>
+      </entry>
+    </enum>
+    <enum name="SZ_VIDEO_CODEC">
+      <description>Video codec of the stream carried in SZ_VIDEO_PKT.</description>
+      <entry value="0" name="SZ_VIDEO_CODEC_H264">
+        <description>H.264 / AVC.</description>
+      </entry>
+      <entry value="1" name="SZ_VIDEO_CODEC_H265">
+        <description>H.265 / HEVC.</description>
+      </entry>
+    </enum>
+    <enum name="SZ_VIDEO_PKT_FLAGS" bitmask="true">
+      <description>Flags for SZ_VIDEO_PKT.</description>
+      <entry value="1" name="SZ_VIDEO_PKT_FLAGS_KEYFRAME">
+        <description>Fragment belongs to a keyframe (IDR).</description>
+      </entry>
+      <entry value="2" name="SZ_VIDEO_PKT_FLAGS_NAL_START">
+        <description>Fragment is the first fragment of a NAL unit.</description>
+      </entry>
+      <entry value="4" name="SZ_VIDEO_PKT_FLAGS_NAL_END">
+        <description>Fragment is the last fragment of a NAL unit.</description>
+      </entry>
+    </enum>
+  </enums>
+  <messages>
+    <message id="54000" name="SZ_RC_CMD">
+      <description>RC control command from the ground controller to the vehicle. Sent on SZ_LCID_RC at 50-150 Hz.</description>
+      <field type="uint8_t" name="target_system">System ID.</field>
+      <field type="uint8_t" name="target_component">Component ID.</field>
+      <field type="int16_t" name="roll" minValue="-10000" maxValue="10000">Roll axis, normalized to [-10000, 10000].</field>
+      <field type="int16_t" name="pitch" minValue="-10000" maxValue="10000">Pitch axis, normalized to [-10000, 10000].</field>
+      <field type="int16_t" name="yaw" minValue="-10000" maxValue="10000">Yaw axis, normalized to [-10000, 10000].</field>
+      <field type="uint16_t" name="throttle" minValue="0" maxValue="10000">Throttle, normalized to [0, 10000].</field>
+    </message>
+    <message id="54001" name="SZ_VIDEO_PKT">
+      <description>Fragment of an H.264/H.265 NAL unit. Sent on SZ_LCID_VIDEO.</description>
+      <field type="uint16_t" name="frame_seq">Video frame sequence number (wraps).</field>
+      <field type="uint8_t" name="frag_index">Index of this fragment within the NAL unit.</field>
+      <field type="uint8_t" name="frag_count">Number of fragments in the NAL unit.</field>
+      <field type="uint8_t" name="codec" enum="SZ_VIDEO_CODEC">Video codec.</field>
+      <field type="uint8_t" name="flags" enum="SZ_VIDEO_PKT_FLAGS">Fragment flags.</field>
+      <field type="uint8_t" name="len" units="bytes">Number of valid bytes in data.</field>
+      <field type="uint8_t[248]" name="data">NAL unit fragment.</field>
+    </message>
+    <message id="54002" name="SZ_KEX_INIT">
+      <description>SZ-Link key exchange, first message (Noise_IK_25519_ChaChaPoly_BLAKE2b, "-&gt; e, es, s, ss" with an 8-byte timestamp payload). Sent by the ground station on SZ_LCID_TELEMETRY, unprotected, to start a session and again about every 10 minutes to rekey.</description>
+      <field type="uint8_t" name="target_system">System ID.</field>
+      <field type="uint8_t" name="target_component">Component ID.</field>
+      <field type="uint8_t[104]" name="handshake">Noise handshake message: ephemeral key (32), encrypted static key (48), encrypted timestamp (24).</field>
+    </message>
+    <message id="54003" name="SZ_KEX_RESP">
+      <description>SZ-Link key exchange, second message (Noise_IK "&lt;- e, ee, se"). Sent by the vehicle on SZ_LCID_TELEMETRY, unprotected, in reply to a valid SZ_KEX_INIT from its paired ground station.</description>
+      <field type="uint8_t" name="target_system">System ID.</field>
+      <field type="uint8_t" name="target_component">Component ID.</field>
+      <field type="uint8_t[48]" name="handshake">Noise handshake message: ephemeral key (32), authentication tag (16).</field>
+    </message>
+    <message id="54004" name="SZ_PAIR_REQUEST">
+      <description>Pair a ground station with a vehicle. Sent by the ground station on SZ_LCID_TELEMETRY, unprotected. The vehicle accepts it only while disarmed and while the port is in pairing mode, stores public_key as its only ground station and answers with SZ_PAIR_RESPONSE. Identities are Ed25519 keys with EdDSA over BLAKE2b (Monocypher crypto_sign); the SZ_KEX_INIT/SZ_KEX_RESP static keys are converted from them. Compare the fingerprints shown on both sides to rule out a man-in-the-middle during pairing.</description>
+      <field type="uint8_t" name="target_system">System ID.</field>
+      <field type="uint8_t" name="target_component">Component ID.</field>
+      <field type="uint8_t[32]" name="public_key">Identity public key of the ground station.</field>
+      <field type="uint8_t[64]" name="signature">Signature by that key of "SZL pair req" || public_key.</field>
+    </message>
+    <message id="54005" name="SZ_PAIR_RESPONSE">
+      <description>Answer to SZ_PAIR_REQUEST. Sent by the vehicle on SZ_LCID_TELEMETRY, unprotected.</description>
+      <field type="uint8_t" name="target_system">System ID.</field>
+      <field type="uint8_t" name="target_component">Component ID.</field>
+      <field type="uint8_t" name="result" enum="SZ_PAIR_RESULT">Result.</field>
+      <field type="uint8_t[32]" name="public_key">Identity public key of the vehicle (all zero unless accepted).</field>
+      <field type="uint8_t[64]" name="signature">When accepted, signature by the vehicle key of "SZL pair resp" || vehicle public_key || ground station public_key; otherwise all zero.</field>
+    </message>
+  </messages>
+</mavlink>

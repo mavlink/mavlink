@@ -89,6 +89,20 @@ jobs:
         run: |
           ./scripts/test.sh py
 
+  szlink-tests:
+    name: SZ-Link C library tests
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: 'recursive'
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.x'
+      - run: pip install -r pymavlink/requirements.txt cryptography
+      - name: Generate szlink headers and run tests
+        run: ./scripts/test_szlink.sh
+
   build-cmake-c-example:
     name: Build cmake C example
     runs-on: ubuntu-22.04
@@ -100,7 +114,7 @@ jobs:
         run: |
           sudo apt update
           sudo apt install -y python3 python3-pip
-      - name: Install MAVLink headers
+      - name: Install SZLink headers
         run: |
           cmake -Bbuild -H. -DCMAKE_INSTALL_PREFIX=install
           cmake --build build --target install
@@ -121,7 +135,7 @@ jobs:
         run: |
           sudo apt update
           sudo apt install -y python3 python3-pip
-      - name: Install MAVLink headers
+      - name: Install SZLink headers
         run: |
           cmake -Bbuild -H. -DCMAKE_INSTALL_PREFIX=install
           cmake --build build --target install
@@ -152,13 +166,13 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
-      - name: Test mavlink
+      - name: Test szlink
         run: |
           ./scripts/test.sh node
 
   deploy:
     name: Generate and push C headers
-    needs: [format, xml-consistency, spell-check, python-lint, python-tests, node-tests]
+    needs: [format, xml-consistency, spell-check, python-lint, python-tests, node-tests, szlink-tests]
     runs-on: ubuntu-22.04
     # Pushes generated headers to mavlink/c_library_v1 and c_library_v2 with
     # upstream's secrets: only run in mavlink/mavlink, not in forks (where a
