@@ -155,6 +155,22 @@
         <description>Disable Moving Target Indicators (MTI) on streamed video.</description>
         <param index="1" label="Target Camera ID" minValue="0" maxValue="255" increment="1">Target camera ID. 7 to 255: MAVLink camera component id. 1 to 6 for cameras attached to the autopilot, which don't have a distinct component id. 0: all cameras. This is used to target specific autopilot-connected cameras. It is also used to target specific cameras when the MAV_CMD is used in a mission.</param>
       </entry>
+      <entry value="5006" name="MAV_CMD_NAV_SET_FENCE_ACTION" hasLocation="false" isDestination="false" fence="true">
+        <wip since="2026-11"/>
+        <!-- This command is work-in-progress and it can therefore change. It should NOT be used in stable production environments. -->
+        <description>Breach action for the next fence area in a geofence definition.
+          This item applies only to the fence area immediately after it: a polygon (all of its vertices, e.g. MAV_CMD_NAV_FENCE_POLYGON_VERTEX_INCLUSION) or a circle (e.g. MAV_CMD_NAV_FENCE_CIRCLE_INCLUSION or MAV_CMD_NAV_FENCE_HOME_CIRCLE_EXCLUSION).
+          Fence areas without a preceding MAV_CMD_NAV_SET_FENCE_ACTION use the action configured on the vehicle.
+          The actions are tried in order: if the vehicle cannot start an action when the area is breached (for example RTL without a home position), it tries the next one.
+          MAV_FENCE_ACTION_DEFAULT (or NaN) ends the list; any later actions must also be MAV_FENCE_ACTION_DEFAULT.
+          The actions of a fence area are taken when that area becomes breached. If several areas become breached at the same time (for example where they overlap), which area's actions are taken is undefined.
+          A flight stack must reject a geofence definition containing an action it does not support (MAV_MISSION_INVALID_PARAM1 to MAV_MISSION_INVALID_PARAM3), or in which this item is not immediately followed by a polygon or circle fence area (MAV_MISSION_ERROR).
+          Flight stacks that do not support this item reject the geofence definition with MAV_MISSION_UNSUPPORTED.
+        </description>
+        <param index="1" label="Action" enum="MAV_FENCE_ACTION">Action on breach. MAV_FENCE_ACTION_DEFAULT: the action configured on the vehicle.</param>
+        <param index="2" label="Fallback Action" enum="MAV_FENCE_ACTION">Action if the Action cannot be taken. MAV_FENCE_ACTION_DEFAULT: the flight stack's own fallback behaviour.</param>
+        <param index="3" label="Second Fallback Action" enum="MAV_FENCE_ACTION">Action if the Fallback Action cannot be taken either. MAV_FENCE_ACTION_DEFAULT: the flight stack's own fallback behaviour.</param>
+      </entry>
       <entry value="12900" name="MAV_CMD_ODID_SET_EMERGENCY" hasLocation="false" isDestination="false" command="true">
         <wip since="2024-02"/>
         <!-- This command is work-in-progress and it can therefore change. It should NOT be used in stable production environments. -->
@@ -237,6 +253,43 @@
         <param index="2" label="Allow takeover">Enable automatic granting of ownership on request (by default reject request and notify current owner). 0: Ask current owner and reject request, 1: Allow automatic takeover.</param>
         <param index="3" label="Request timeout" units="s" minValue="3" maxValue="60">Timeout in seconds before a request to a GCS to allow takeover is assumed to be rejected. This is used to display the timeout graphically on requester and GCS in control.</param>
         <param index="4" label="GCS Sysid">System ID of GCS requesting control. For a range of GCS in control, this the minimum id (and the sender system ID may be anywhere in the range).</param>
+      </entry>
+    </enum>
+    <enum name="MAV_FENCE_ACTION">
+      <wip since="2026-11"/>
+      <!-- This enum is work-in-progress and it can therefore change. It should NOT be used in stable production environments. -->
+      <description>Action taken when a fence area is breached, used in MAV_CMD_NAV_SET_FENCE_ACTION.
+        MAV_FENCE_ACTION_DEFAULT and MAV_FENCE_ACTION_CONTINGENCY stand for an action configured on the vehicle.
+      </description>
+      <entry value="0" name="MAV_FENCE_ACTION_DEFAULT">
+        <description>The action configured on the vehicle for a fence breach (as a fallback action: the flight stack's own fallback behaviour).</description>
+      </entry>
+      <entry value="1" name="MAV_FENCE_ACTION_REPORT">
+        <description>Report the breach to the GCS only; the vehicle carries on.</description>
+      </entry>
+      <entry value="2" name="MAV_FENCE_ACTION_HOLD">
+        <description>Hold position, in the way appropriate to the vehicle (e.g. hover, loiter, stop).</description>
+      </entry>
+      <entry value="3" name="MAV_FENCE_ACTION_GOTO_RETURN_POINT">
+        <description>Go to the fence return point (MAV_CMD_NAV_FENCE_RETURN_POINT) and hold there.</description>
+      </entry>
+      <entry value="4" name="MAV_FENCE_ACTION_SMART_RTL">
+        <description>Return to launch along the path travelled.</description>
+      </entry>
+      <entry value="5" name="MAV_FENCE_ACTION_RTL">
+        <description>Return to launch (MAV_CMD_NAV_RETURN_TO_LAUNCH).</description>
+      </entry>
+      <entry value="6" name="MAV_FENCE_ACTION_LAND">
+        <description>Land at the current location.</description>
+      </entry>
+      <entry value="7" name="MAV_FENCE_ACTION_DESCEND">
+        <description>Descend and land without using a position estimate (e.g. level attitude at a fixed descent rate).</description>
+      </entry>
+      <entry value="8" name="MAV_FENCE_ACTION_TERMINATE">
+        <description>Flight termination (MAV_CMD_DO_FLIGHTTERMINATION).</description>
+      </entry>
+      <entry value="9" name="MAV_FENCE_ACTION_CONTINGENCY">
+        <description>The action configured on the vehicle for a contingency fence breach.</description>
       </entry>
     </enum>
     <enum name="GCS_CONTROL_STATUS_FLAGS" bitmask="true">
