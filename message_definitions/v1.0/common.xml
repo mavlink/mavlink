@@ -5664,7 +5664,7 @@
       <field type="int16_t" name="target_bearing" units="deg">Bearing to current waypoint/target</field>
       <field type="uint16_t" name="wp_dist" units="m">Distance to active waypoint</field>
       <field type="float" name="alt_error" units="m">Current altitude error: altitude setpoint minus current altitude (positive when the vehicle is below its altitude setpoint).</field>
-      <field type="float" name="aspd_error" units="m/s">Current airspeed error: desired minus current (positive when more forward speed is desired). Only well-defined if NAV_CONTROLLER_SETPOINT_FLAGS_ASPD_ERROR_VALID is set.</field>
+      <field type="float" name="aspd_error">Current airspeed error: senders differ in units (m/s or cm/s), sign and speed type. Kept for receivers that predate speed_error. If NAV_CONTROLLER_SETPOINT_FLAGS_SPEED_VALID is set, receivers should ignore this field and use speed_error.</field>
       <field type="float" name="xtrack_error" units="m">Current crosstrack error on x-y plane</field>
       <extensions/>
       <field type="uint8_t" name="setpoint_flags" enum="NAV_CONTROLLER_SETPOINT_FLAGS">Flags indicating which fields contain valid data and are being controlled in the indicated way.</field>
