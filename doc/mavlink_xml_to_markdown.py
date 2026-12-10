@@ -694,7 +694,7 @@ class MAVMessage:
             tableHeadings.append("Multiplier")
         if any(
             field in self.fieldnames
-            for field in ("enum", "invalid, maxValue, minValue, default")
+            for field in ("enum", "invalid", "maxValue", "minValue", "default")
         ):
             valueHeading = True
             tableHeadings.append("Values")
