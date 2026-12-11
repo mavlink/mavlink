@@ -640,6 +640,23 @@
         <description>Exhaust-gas-recirculation (EGR) system fault.</description>
       </entry>
     </enum>
+    <enum name="NAV_CONTROLLER_SPEED_TYPE">
+      <wip since="2026-12"/>
+      <!-- This enum is work-in-progress and it can therefore change. It should NOT be used in stable production environments. -->
+      <description>Type of the speed setpoint in NAV_CONTROLLER_OUTPUT_V2.</description>
+      <entry value="0" name="NAV_CONTROLLER_SPEED_TYPE_EQUIVALENT_AIRSPEED">
+        <description>Equivalent airspeed (EAS).</description>
+      </entry>
+      <entry value="1" name="NAV_CONTROLLER_SPEED_TYPE_TRUE_AIRSPEED">
+        <description>True airspeed (TAS).</description>
+      </entry>
+      <entry value="2" name="NAV_CONTROLLER_SPEED_TYPE_GROUNDSPEED">
+        <description>Horizontal speed over ground.</description>
+      </entry>
+      <entry value="3" name="NAV_CONTROLLER_SPEED_TYPE_SPEED_THROUGH_WATER">
+        <description>Horizontal speed through water.</description>
+      </entry>
+    </enum>
   </enums>
   <messages>
     <message id="354" name="SET_VELOCITY_LIMITS">
@@ -890,6 +907,25 @@
       <field type="uint8_t" name="id" instance="true">Sensor ID. Matches the id field of DISTANCE_SENSOR_INFO.</field>
       <field type="float" name="distance" units="m" invalid="NaN">Current distance reading. NaN if not provided.</field>
       <field type="int8_t" name="signal_quality" units="%" invalid="INT8_MAX">Signal quality (sensor-type specific). Represents the relation of the signal strength with the target reflectivity, distance, size or aspect, but normalised as a percentage. Values: [0-100], 0 = unusable signal, 100 = perfect signal. INT8_MAX = unknown/not provided.</field>
+    </message>
+    <message id="519" name="NAV_CONTROLLER_OUTPUT_V2">
+      <wip since="2026-12"/>
+      <!-- This message is work-in-progress and it can therefore change. It should NOT be used in stable production environments. -->
+      <description>The setpoints the navigation and position controllers are currently tracking, and the errors against them. A setpoint (desired_*) field is NaN when the vehicle is not currently controlling that quantity (e.g. heading in a manual mode, altitude while an attitude/throttle override is in force), so receivers should hide it rather than show a stale or default value. Setpoints are intermediate targets that may be rate-limited or ramped, not the final target of the waypoint or command; target_bearing and target_distance refer to the navigation target itself (e.g. the waypoint). Replaces NAV_CONTROLLER_OUTPUT: senders should keep sending NAV_CONTROLLER_OUTPUT alongside this message until receivers have migrated.</description>
+      <field type="uint32_t" name="time_boot_ms" units="ms">Timestamp (time since system boot).</field>
+      <field type="float" name="desired_roll" units="deg" invalid="NaN">Desired roll angle. NaN if not controlled.</field>
+      <field type="float" name="desired_pitch" units="deg" invalid="NaN">Desired pitch angle. NaN if not controlled.</field>
+      <field type="float" name="desired_heading" units="deg" invalid="NaN">Desired heading (direction the vehicle is pointing), 0 to 360 (0=true north). NaN if not controlled.</field>
+      <field type="float" name="desired_course" units="deg" invalid="NaN">Desired course over ground (direction of travel), 0 to 360 (0=true north). NaN if not controlled, or if the desired horizontal speed is too low to define a course (e.g. holding position).</field>
+      <field type="uint8_t" name="altitude_frame" enum="MAV_FRAME">Frame of desired_altitude and altitude_error: MAV_FRAME_GLOBAL (MSL) or MAV_FRAME_GLOBAL_TERRAIN_ALT (height above terrain).</field>
+      <field type="float" name="desired_altitude" units="m" invalid="NaN">Altitude setpoint, in the frame given by altitude_frame. NaN if not controlled.</field>
+      <field type="float" name="altitude_error" units="m" invalid="NaN">Altitude setpoint minus current altitude, in the frame given by altitude_frame (positive when the vehicle is below its altitude setpoint). NaN if desired_altitude is NaN or the current altitude is unknown.</field>
+      <field type="uint8_t" name="speed_type" enum="NAV_CONTROLLER_SPEED_TYPE">Type of speed in desired_speed and speed_error.</field>
+      <field type="float" name="desired_speed" units="m/s" invalid="NaN">Speed setpoint, of the type given in speed_type. Negative when reversing. NaN if not controlled.</field>
+      <field type="float" name="speed_error" units="m/s" invalid="NaN">Speed setpoint minus current speed, both of the type given in speed_type and both negative when reversing. Positive when more forward speed is desired. NaN if desired_speed is NaN or the current speed is unknown.</field>
+      <field type="float" name="target_bearing" units="deg" invalid="NaN">Bearing from the vehicle to the current navigation target (e.g. waypoint), 0 to 360 (0=true north). NaN if there is no target.</field>
+      <field type="float" name="target_distance" units="m" invalid="NaN">Horizontal distance from the vehicle to the current navigation target. NaN if there is no target.</field>
+      <field type="float" name="xtrack_error" units="m" invalid="NaN">Horizontal distance from the desired track, positive when the vehicle is to the right of the track, looking along the track in its intended direction (e.g. towards the current target). NaN if the vehicle is not following a track. Do not copy NAV_CONTROLLER_OUTPUT.xtrack_error, whose sign varies between senders.</field>
     </message>
   </messages>
 </mavlink>
