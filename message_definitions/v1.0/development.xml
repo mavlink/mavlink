@@ -687,23 +687,6 @@
         <description>Geofence evaluated by the parachute.</description>
       </entry>
     </enum>
-    <enum name="PARACHUTE_ALTITUDE_REFERENCE">
-      <wip since="2026-12"/>
-      <!-- This enum is work-in-progress and it can therefore change. It should NOT be used in stable production environments. -->
-      <description>Reference that a parachute measures PARACHUTE_STATUS.ats_arm_altitude against.</description>
-      <entry value="0" name="PARACHUTE_ALTITUDE_REFERENCE_UNKNOWN">
-        <description>Reference is not reported.</description>
-      </entry>
-      <entry value="1" name="PARACHUTE_ALTITUDE_REFERENCE_TAKEOFF">
-        <description>Height above the takeoff point, from the parachute's own barometer.</description>
-      </entry>
-      <entry value="2" name="PARACHUTE_ALTITUDE_REFERENCE_TERRAIN_DISTANCE_SENSOR">
-        <description>Height above the terrain, measured by the parachute's own distance sensor.</description>
-      </entry>
-      <entry value="3" name="PARACHUTE_ALTITUDE_REFERENCE_TERRAIN_DATA">
-        <description>Height above the terrain, from terrain data reported by the autopilot (TERRAIN_REPORT.current_height).</description>
-      </entry>
-    </enum>
     <enum name="PARACHUTE_SAFETY_FLAGS" bitmask="true">
       <wip since="2026-12"/>
       <!-- This enum is work-in-progress and it can therefore change. It should NOT be used in stable production environments. -->
@@ -830,10 +813,8 @@
       <field type="uint8_t" name="arm_status" enum="PARACHUTE_TRIGGER_FLAGS">Trigger sources that are currently armed. PARACHUTE_TRIGGER_FLAGS_ATS_AUTO_ARM is an option, not a source: the parachute is disarmed if no other flag is set.</field>
       <field type="uint8_t" name="deployment_status" enum="PARACHUTE_DEPLOY_REASON">Reason for deployment. Set when a trigger is accepted and latched until the parachute is reset. PARACHUTE_DEPLOY_REASON_NONE: not triggered.</field>
       <field type="uint8_t" name="safety_status" enum="PARACHUTE_SAFETY_FLAGS">Safety and deployment-readiness flags.</field>
-      <field type="uint8_t" name="ats_arm_altitude" units="m" invalid="0">Height (relative to ats_arm_altitude_reference) below which the ATS is disarmed, and above which it arms itself if PARACHUTE_TRIGGER_FLAGS_ATS_AUTO_ARM is set. 0: not provided.</field>
+      <field type="uint8_t" name="ats_arm_altitude" units="m" invalid="0">Height above the takeoff point below which the ATS is disarmed, and above which it arms itself if PARACHUTE_TRIGGER_FLAGS_ATS_AUTO_ARM is set. 0: not provided.</field>
       <field type="char[11]" name="parachute_packed_date">Parachute packed date (YYYY-MM-DD, ISO 8601) in ASCII, 0 terminated. All 0: not provided.</field>
-      <extensions/>
-      <field type="uint8_t" name="ats_arm_altitude_reference" enum="PARACHUTE_ALTITUDE_REFERENCE">Reference for ats_arm_altitude.</field>
     </message>
     <message id="441" name="GNSS_INTEGRITY">
       <wip since="2024-06"/>
