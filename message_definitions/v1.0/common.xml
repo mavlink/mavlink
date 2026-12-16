@@ -4360,7 +4360,7 @@
       </entry>
     </enum>
     <enum name="TUNE_FORMAT" bitmask="true">
-      <deprecated since="2026-12" replaced_by="PLAY_TUNE">Only used by the deprecated messages PLAY_TUNE_V2 and SUPPORTED_TUNES. PLAY_TUNE tunes are always in MAVLink QBasic 1.1 PLAY format.</deprecated>
+      <deprecated since="2026-12" replaced_by="PLAY_TUNE">Only used by deprecated messages: PLAY_TUNE_V2 and SUPPORTED_TUNES.</deprecated>
       <description>Tune formats (used for vehicle buzzer/tone generation).</description>
       <entry value="1" name="TUNE_FORMAT_QBASIC1_1">
         <description>Format is MAVLink QBasic 1.1 PLAY: https://mavlink.io/en/services/tune.html#mavlink_qbasic_play.</description>
@@ -7817,7 +7817,7 @@
       <field type="char[100]" name="uri">MAVLink FTP URI for the general metadata file (COMP_METADATA_TYPE_GENERAL), which may be compressed with xz. The file contains general component metadata, and may contain URI links for additional metadata (see COMP_METADATA_TYPE). The information is static from boot, and may be generated at compile time. The string needs to be zero terminated.</field>
     </message>
     <message id="400" name="PLAY_TUNE_V2">
-      <deprecated since="2026-12" replaced_by="PLAY_TUNE">Not supported by ArduPilot, and support is being removed from PX4. PLAY_TUNE uses the same tune format (TUNE_FORMAT_QBASIC1_1).</deprecated>
+      <deprecated since="2026-12" replaced_by="PLAY_TUNE">PLAY_TUNE now has a standard tune format, so the main justification for PLAY_TUNE_V2 is no longer valid.</deprecated>
       <description>Play vehicle tone/tune (buzzer). Supported tunes can be determined using SUPPORTED_TUNES. The tune microservice is documented at https://mavlink.io/en/services/tune.html</description>
       <field type="uint8_t" name="target_system">System ID</field>
       <field type="uint8_t" name="target_component">Component ID</field>
@@ -7825,7 +7825,7 @@
       <field type="char[248]" name="tune">Tune definition as a NULL-terminated string.</field>
     </message>
     <message id="401" name="SUPPORTED_TUNES">
-      <deprecated since="2026-12" replaced_by="PLAY_TUNE">Only used with the deprecated message PLAY_TUNE_V2. PLAY_TUNE tunes are always in MAVLink QBasic 1.1 PLAY format, so there is no format to query.</deprecated>
+      <deprecated since="2026-12" replaced_by="PLAY_TUNE">Only used by the deprecated message PLAY_TUNE_V2.</deprecated>
       <description>Tune formats supported by vehicle, i.e. via PLAY_TUNE_V2. This should be emitted as response to MAV_CMD_REQUEST_MESSAGE.</description>
       <field type="uint8_t" name="target_system">System ID</field>
       <field type="uint8_t" name="target_component">Component ID</field>
