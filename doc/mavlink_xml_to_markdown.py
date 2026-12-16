@@ -32,6 +32,44 @@ MAXIMUM_INCLUDE_FILE_NESTING = 5
 CORE_DIALECT_PRIORITY = ("minimal", "standard", "common", "development")
 # Test and aggregate dialects are excluded as fallback targets for other dialects.
 EXCLUDED_EXTERNAL_LINK_DIALECTS = frozenset({"all", "test", "python_array_test"})
+# Single-word definitions that are also common acronyms/words in prose and should not
+# be auto-linked implicitly.
+IMPLICIT_LINK_IGNORE = frozenset({"RPM", "AHRS", "DEBUG"})
+# Intentional non-MAVLink uppercase tokens with underscores that should not be reported
+# as missing/stale definitions (C integer limit macros, 3GPP radio acronyms, and
+# MAV_FRAME naming-convention prose labels).
+UNLINKED_REPORT_IGNORE = frozenset({
+    "INT8_MIN",
+    "INT8_MAX",
+    "INT16_MIN",
+    "INT16_MAX",
+    "INT32_MIN",
+    "INT32_MAX",
+    "INT64_MIN",
+    "INT64_MAX",
+    "UINT8_MAX",
+    "UINT16_MAX",
+    "UINT32_MAX",
+    "UINT64_MAX",
+    "NR_CH",
+    "NR_RSRP",
+    "NR_RSRQ",
+    "RELATIVE_ALT",
+    "TERRAIN_ALT",
+})
+# Single-pass matcher: skips existing markdown links, bare URLs, HTML tags, and inline
+# code spans (standalone `SYMBOL` / `SYMBOL_*` code spans are handled inside the
+# callback), then matches uppercase identifiers or `PREFIX_*` wildcards.
+IMPLICIT_LINK_PATTERN = re.compile(
+    r"(?P<skip>"
+    r"\[[^\]]*\]\([^)]*\)"
+    r"|https?://[^\s\)\]>]+"
+    r"|<[^>]+>"
+    r"|`[^`\n]*`"
+    r")"
+    r"|(?<![A-Za-z0-9_])(?P<symbol>[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*(?:_\*)?)(?![A-Za-z0-9_*])"
+)
+STANDALONE_SYMBOL_PATTERN = re.compile(r"[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*(?:_\*)?")
 
 
 def _ordered_dialects(dialect_names):
@@ -197,30 +235,16 @@ class MAVXML:
                 self.enums[enumName] = mergeXML.enums[enumName]
 
     def build_symbol_urls(self, external_symbol_urls=None):
-        """Build a map of symbol name -> markdown link target for this dialect page."""
-        symbol_urls = dict(external_symbol_urls) if external_symbol_urls else {}
+        """Build a map of symbol name -> markdown link target for this dialect page.
 
-        # Included (and own) entities resolved to their defining dialect page.
-        for name, message in self.messages.items():
-            symbol_urls[name] = f"{message.basename}.md#{name}"
-        for name, enum in self.enums.items():
-            symbol_urls[name] = f"{enum.basename}.md#{name}"
-            for entry_name, entry in enum.entries.items():
-                symbol_urls[entry_name] = f"{entry.basename}.md#{entry_name}"
-        for name, command in self.commands.items():
-            symbol_urls[name] = f"{command.basename}.md#{name}"
-        if self.commands:
-            cmd_dialects = _ordered_dialects(
-                command.basename for command in self.commands.values()
-            )
-            preferred_cmd_dialect = (
-                "common" if "common" in cmd_dialects else cmd_dialects[0]
-            )
-            symbol_urls.setdefault(
-                "MAV_CMD", f"{preferred_cmd_dialect}.md#mav_commands"
-            )
+        Keys are inserted in target-page rendering order (local page entities first,
+        then included dialect entities, then external dialect entities) so wildcard
+        lookups (`PREFIX_*`) resolve to the first matching definition on the target page.
+        """
+        symbol_urls = {}
 
-        # Local entities rendered directly on this page take precedence with same-page anchors.
+        # 1. Local entities rendered directly on this page (same-page anchors),
+        # in the exact order getMarkdown() renders them.
         # common.md renders all included entities locally; other dialects render only their own.
         is_common = self.basename == "common"
         for name, message in self.messages.items():
@@ -232,23 +256,45 @@ class MAVXML:
                 # MAVEnum.getMarkdown renders all entries (including merged entries) on this page.
                 for entry_name in enum.entries.keys():
                     symbol_urls[entry_name] = f"#{entry_name}"
+        has_local_commands = False
         for name, command in self.commands.items():
             if is_common or command.basename == self.basename:
+                has_local_commands = True
                 symbol_urls[name] = f"#{name}"
-        if self.commands and (
-            is_common
-            or any(
-                command.basename == self.basename
-                for command in self.commands.values()
-            )
-        ):
+        if self.commands and has_local_commands:
             symbol_urls["MAV_CMD"] = "#mav_commands"
+
+        # 2. Included entities rendered on their defining dialect page.
+        for name, message in self.messages.items():
+            symbol_urls.setdefault(name, f"{message.basename}.md#{name}")
+        for name, enum in self.enums.items():
+            symbol_urls.setdefault(name, f"{enum.basename}.md#{name}")
+            for entry_name, entry in enum.entries.items():
+                symbol_urls.setdefault(entry_name, f"{entry.basename}.md#{entry_name}")
+        for name, command in self.commands.items():
+            symbol_urls.setdefault(name, f"{command.basename}.md#{name}")
+        if self.commands:
+            cmd_dialects = _ordered_dialects(
+                command.basename for command in self.commands.values()
+            )
+            preferred_cmd_dialect = (
+                "common" if "common" in cmd_dialects else cmd_dialects[0]
+            )
+            symbol_urls.setdefault(
+                "MAV_CMD", f"{preferred_cmd_dialect}.md#mav_commands"
+            )
+
+        # 3. External entities from other loaded dialects.
+        if external_symbol_urls:
+            for name, url in external_symbol_urls.items():
+                symbol_urls.setdefault(name, url)
 
         return symbol_urls
 
     def getMarkdown(self, external_symbol_urls=None):
         """Generate Markdown for this XML file"""
         symbol_urls = self.build_symbol_urls(external_symbol_urls)
+        unlinked = set()
         # markdownText = f"# {self.basename}\n\n"
         markdownText = ""
 
@@ -321,17 +367,23 @@ class MAVXML:
             markdownText += "## Messages\n\n"
         for message in self.messages.values():
             # Get markdown assuming base dialect of this XML
-            markdownText += message.getMarkdown(self.basename, symbol_urls)
+            markdownText += message.getMarkdown(self.basename, symbol_urls, unlinked)
 
         if len(self.enums):
             markdownText += "## Enumerated Types\n\n"
         for enum in self.enums.values():
-            markdownText += enum.getMarkdown(self.basename, symbol_urls)
+            markdownText += enum.getMarkdown(self.basename, symbol_urls, unlinked)
 
         if len(self.commands):
             markdownText += "## Commands (MAV_CMD) {#mav_commands}\n\n"
         for command in self.commands.values():
-            markdownText += command.getMarkdown(self.basename, symbol_urls)
+            markdownText += command.getMarkdown(self.basename, symbol_urls, unlinked)
+
+        if unlinked:
+            print(
+                f"Unlinked symbols in {self.basename}.md: "
+                + ", ".join(sorted(unlinked))
+            )
 
         return markdownText
 
@@ -486,16 +538,16 @@ class MAVDeprecated:
 
         # self.debug()
 
-    def getMarkdown(self, symbol_urls=None):
+    def getMarkdown(self, symbol_urls=None, unlinked=None):
         markdown = "**DEPRECATED:**"
         markdown += (
-            f" Replaced By {fix_add_implicit_links_items(self.replaced_by, symbol_urls)} "
+            f" Replaced By {fix_add_implicit_links_items(self.replaced_by, symbol_urls, unlinked)} "
             if self.replaced_by
             else ""
         )
         markdown += f"({self.since})" if self.since else ""
         markdown += (
-            f" — {fix_add_implicit_links_items(self.description, symbol_urls)}"
+            f" — {fix_add_implicit_links_items(self.description, symbol_urls, unlinked)}"
             if self.description
             else ""
         )
@@ -514,16 +566,16 @@ class MAVSuperseded:
         self.replaced_by = soup.get("replaced_by")
         self.description = soup.text
 
-    def getMarkdown(self, symbol_urls=None):
+    def getMarkdown(self, symbol_urls=None, unlinked=None):
         markdown = "**SUPERSEDED:**"
         markdown += (
-            f" Replaced By {fix_add_implicit_links_items(self.replaced_by, symbol_urls)} "
+            f" Replaced By {fix_add_implicit_links_items(self.replaced_by, symbol_urls, unlinked)} "
             if self.replaced_by
             else ""
         )
         markdown += f"({self.since})" if self.since else ""
         markdown += (
-            f" — {fix_add_implicit_links_items(self.description, symbol_urls)}"
+            f" — {fix_add_implicit_links_items(self.description, symbol_urls, unlinked)}"
             if self.description
             else ""
         )
@@ -702,7 +754,7 @@ class MAVMessage:
 
         # self.debug()
 
-    def getMarkdown(self, currentDialect, symbol_urls=None):
+    def getMarkdown(self, currentDialect, symbol_urls=None, unlinked=None):
         """
         Return markdown for a message.
         """
@@ -736,13 +788,16 @@ class MAVMessage:
         message += " {#" + self.name + "}\n\n"
 
         if self.deprecated:
-            message += self.deprecated.getMarkdown(symbol_urls) + "\n\n"
+            message += self.deprecated.getMarkdown(symbol_urls, unlinked) + "\n\n"
         if self.superseded:
-            message += self.superseded.getMarkdown(symbol_urls) + "\n\n"
+            message += self.superseded.getMarkdown(symbol_urls, unlinked) + "\n\n"
         if self.wip:
             message += self.wip.getMarkdown() + "\n\n"
 
-        message += fix_add_implicit_links_items(self.description, symbol_urls) + "\n\n"
+        message += (
+            fix_add_implicit_links_items(self.description, symbol_urls, unlinked)
+            + "\n\n"
+        )
 
         # Test code for building this using the table builder
         # Note, might need to modify for new max/min stuff
@@ -793,7 +848,7 @@ class MAVMessage:
                 values.append(maxValueText)
 
                 enumText = (
-                    f"{fix_add_implicit_links_items(field.enum, symbol_urls) if field.enum else ''}"
+                    f"{fix_add_implicit_links_items(field.enum, symbol_urls, unlinked) if field.enum else ''}"
                 )
                 values.append(enumText)
 
@@ -803,7 +858,7 @@ class MAVMessage:
                 row.append(valueText.strip())
 
             descriptionText = (
-                f"{fix_add_implicit_links_items(tidyDescription(field.description, 'table'), symbol_urls)}"
+                f"{fix_add_implicit_links_items(tidyDescription(field.description, 'table'), symbol_urls, unlinked)}"
                 if field.description
                 else ""
             )
@@ -851,15 +906,15 @@ class MAVEnumEntry:
         self.wip = MAVWip(self.wip) if self.wip else None
         # self.autovalue = autovalue  # True if value was *not* specified in XML
 
-    def getMarkdown(self, currentDialect, symbol_urls=None):
+    def getMarkdown(self, currentDialect, symbol_urls=None, unlinked=None):
         """Return markdown for an enum entry"""
         deprString = (
-            f"<br>{self.deprecated.getMarkdown(symbol_urls)}"
+            f"<br>{self.deprecated.getMarkdown(symbol_urls, unlinked)}"
             if self.deprecated
             else ""
         )
         supString = (
-            f"<br>{self.superseded.getMarkdown(symbol_urls)}"
+            f"<br>{self.superseded.getMarkdown(symbol_urls, unlinked)}"
             if self.superseded
             else ""
         )
@@ -876,7 +931,7 @@ class MAVEnumEntry:
             )
         desc = (
             fix_add_implicit_links_items(
-                tidyDescription(self.description, "table"), symbol_urls
+                tidyDescription(self.description, "table"), symbol_urls, unlinked
             )
             if self.description
             else ""
@@ -926,7 +981,7 @@ class MAVEnum:
 
         # self.debug()
 
-    def getMarkdown(self, currentDialect, symbol_urls=None):
+    def getMarkdown(self, currentDialect, symbol_urls=None, unlinked=None):
         """Return markdown for a whole enum"""
 
         # If it is common we include everything.
@@ -958,10 +1013,10 @@ class MAVEnum:
         string += " {#" + self.name + "}\n\n"
 
         if self.deprecated:
-            string += self.deprecated.getMarkdown(symbol_urls) + "\n\n"
+            string += self.deprecated.getMarkdown(symbol_urls, unlinked) + "\n\n"
 
         if self.superseded:
-            string += self.superseded.getMarkdown(symbol_urls) + "\n\n"
+            string += self.superseded.getMarkdown(symbol_urls, unlinked) + "\n\n"
 
         if self.wip:
             string += self.wip.getMarkdown() + "\n\n"
@@ -972,7 +1027,7 @@ class MAVEnum:
 
         string += "(Bitmask) " if self.bitmask else ""
         string += (
-            f"{fix_add_implicit_links_items(self.description, symbol_urls)}"
+            f"{fix_add_implicit_links_items(self.description, symbol_urls, unlinked)}"
             if self.description
             else ""
         )
@@ -980,7 +1035,7 @@ class MAVEnum:
             string += "\n\n"
         string += "Value | Name | Description\n--- | --- | ---\n"
         for entry in self.entries.values():
-            string += entry.getMarkdown(self.basename, symbol_urls)
+            string += entry.getMarkdown(self.basename, symbol_urls, unlinked)
         string += "\n"
 
         return string
@@ -1146,7 +1201,7 @@ class MAVCommand:
             badges += f' <span class="VPBadge {badge_type}" title="{tooltip}">{label}</span>'
         return badges
 
-    def getMarkdown(self, currentDialect, symbol_urls=None):
+    def getMarkdown(self, currentDialect, symbol_urls=None, unlinked=None):
         """Return markdown for a command (entry)"""
 
         # If it is common we include everything.
@@ -1179,14 +1234,14 @@ class MAVCommand:
         string += " {#" + self.name + "}\n\n"
 
         if self.deprecated:
-            string += self.deprecated.getMarkdown(symbol_urls) + "\n\n"
+            string += self.deprecated.getMarkdown(symbol_urls, unlinked) + "\n\n"
         if self.superseded:
-            string += self.superseded.getMarkdown(symbol_urls) + "\n\n"
+            string += self.superseded.getMarkdown(symbol_urls, unlinked) + "\n\n"
         if self.wip:
             string += self.wip.getMarkdown() + "\n\n"
 
         string += (
-            f"{fix_add_implicit_links_items(self.description, symbol_urls)}\n\n"
+            f"{fix_add_implicit_links_items(self.description, symbol_urls, unlinked)}\n\n"
             if self.description
             else ""
         )
@@ -1216,12 +1271,18 @@ class MAVCommand:
                 f"{param.index} ({param.label})" if param.label else str(
                     param.index)
             )
-            row.append(param.description if param.description else "")
+            row.append(
+                fix_add_implicit_links_items(param.description, symbol_urls, unlinked)
+                if param.description
+                else ""
+            )
 
             if valueHeading:
                 valString = " "
                 if param.enum:
-                    valString = fix_add_implicit_links_items(param.enum, symbol_urls)
+                    valString = fix_add_implicit_links_items(
+                        param.enum, symbol_urls, unlinked
+                    )
                 elif param.minValue or param.maxValue or param.increment:
                     if param.minValue:
                         valString += f"min: {param.minValue}"
@@ -1302,43 +1363,63 @@ def tidyDescription(desc_string, type="markdown"):
         return new_string.strip()
 
 
-def fix_add_implicit_links_items(input_text, symbol_urls=None):
+def fix_add_implicit_links_items(input_text, symbol_urls=None, unlinked=None):
     if not isinstance(input_text, str):
         # Its not something we can handle
         return input_text
 
-    # Makes screaming snake case into links to known anchors (helper method).
-    # Special fix for MAV_CMD.
-    def make_text_to_link(matchobj):
-        if matchobj.group(1) is not None:
-            prefix = "`"
-            item_string = matchobj.group(1)
-            suffix = "`"
-        else:
-            prefix = matchobj.group(2)
-            item_string = matchobj.group(3)
-            suffix = ""
+    def resolve_symbol(item_string):
+        if len(item_string) < 2 or item_string in IMPLICIT_LINK_IGNORE:
+            return None
 
-        if symbol_urls is not None:
-            item_url = symbol_urls.get(item_string)
-            if not item_url:
-                return matchobj.group(0)
-        else:
-            item_url = (
+        if symbol_urls is None:
+            # Backwards-compatible fallback when called without a symbol map:
+            # require an underscore so plain acronyms are not turned into links.
+            if "_" not in item_string or item_string.endswith("_*"):
+                return None
+            return (
                 "#mav_commands" if item_string == "MAV_CMD" else f"#{item_string}"
             )
 
-        if prefix == "`" and suffix == "`":
-            return f"[`{item_string}`]({item_url})"
-        return f"{prefix}[{item_string}]({item_url})"
+        if item_string.endswith("_*"):
+            prefix = item_string[:-1]
+            for name, url in symbol_urls.items():
+                if name.startswith(prefix):
+                    return url
+            if unlinked is not None and item_string not in UNLINKED_REPORT_IGNORE:
+                unlinked.add(item_string)
+            return None
 
-    linked_md = re.sub(
-        r"(?:`([A-Z]{2,}(?:_[A-Z0-9]+)+)`|([\(\s,]|^)([A-Z]{2,}(?:_[A-Z0-9]+)+)(?=[\)\s\.,:]|$))",
-        make_text_to_link,
-        input_text,
-        flags=re.DOTALL,
-    )
-    return linked_md
+        item_url = symbol_urls.get(item_string)
+        if item_url:
+            return item_url
+
+        if (
+            "_" in item_string
+            and unlinked is not None
+            and item_string not in UNLINKED_REPORT_IGNORE
+        ):
+            unlinked.add(item_string)
+        return None
+
+    def make_text_to_link(matchobj):
+        skip_text = matchobj.group("skip")
+        if skip_text is not None:
+            if skip_text.startswith("`") and skip_text.endswith("`"):
+                inner = skip_text[1:-1]
+                if STANDALONE_SYMBOL_PATTERN.fullmatch(inner):
+                    item_url = resolve_symbol(inner)
+                    if item_url:
+                        return f"[`{inner}`]({item_url})"
+            return skip_text
+
+        item_string = matchobj.group("symbol")
+        item_url = resolve_symbol(item_string)
+        if item_url:
+            return f"[{item_string}]({item_url})"
+        return item_string
+
+    return IMPLICIT_LINK_PATTERN.sub(make_text_to_link, input_text)
 
 
 def generateMarkdownTable(headings, rows):

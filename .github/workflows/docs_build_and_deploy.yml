@@ -34,6 +34,11 @@ jobs:
           cd doc
           python3 mavlink_xml_to_markdown.py
 
+      - name: Check generated markdown links
+        run: |
+          cd doc
+          python3 check_markdown_links.py
+
       - name: Upload docs artifact
         uses: actions/upload-artifact@v7
         with:
