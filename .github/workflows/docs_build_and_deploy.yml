@@ -34,10 +34,42 @@ jobs:
           cd doc
           python3 mavlink_xml_to_markdown.py
 
-      - name: Check generated markdown links
+      # Check the generated pages in place in mavlink-devguide, so that links to
+      # its other pages (../guide/...) resolve as they will on mavlink.io.
+      - name: Check out mavlink-devguide for link checking
+        uses: actions/checkout@v7
+        with:
+          repository: mavlink/mavlink-devguide
+          path: devguide
+          sparse-checkout: en
+          persist-credentials: false
+
+      - name: Put generated markdown in mavlink-devguide
         run: |
-          cd doc
-          python3 check_markdown_links.py
+          rm -rf devguide/en/messages
+          cp -r doc/messages devguide/en/messages
+
+      # Fails the build: links between the generated pages (including anchors)
+      # and to other mavlink-devguide pages.
+      - name: Check internal links in generated markdown
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          lycheeVersion: v0.22.0
+          workingDirectory: devguide
+          args: "--config ../doc/lychee.toml --offline --include-fragments 'en/messages/*.md'"
+          jobSummary: false
+
+      # Report only: external sites can be down or block CI, so a broken
+      # external link is listed in this step's log but does not fail the build.
+      - name: Report broken external links in generated markdown
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          lycheeVersion: v0.22.0
+          workingDirectory: devguide
+          args: "--config ../doc/lychee.toml --scheme https --scheme http 'en/messages/*.md'"
+          fail: false
+          failIfEmpty: false
+          jobSummary: false
 
       - name: Upload docs artifact
         uses: actions/upload-artifact@v7
