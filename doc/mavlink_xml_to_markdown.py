@@ -558,7 +558,7 @@ class MAVDeprecated:
 
     def debug(self):
         print(
-            f"debug:Deprecated: since({self.since}), replaced_by({fix_add_implicit_links_items(self.replaced_by)}), description({self.description})"
+            f"debug:Deprecated: since({self.since}), replaced_by({self.replaced_by}), description({self.description})"
         )
 
 
@@ -586,7 +586,7 @@ class MAVSuperseded:
 
     def debug(self):
         print(
-            f"debug:Superseded: since({self.since}), replaced_by({fix_add_implicit_links_items(self.replaced_by)}), description({self.description})"
+            f"debug:Superseded: since({self.since}), replaced_by({self.replaced_by}), description({self.description})"
         )
 
 
@@ -1369,7 +1369,7 @@ def tidyDescription(desc_string, type="markdown"):
         return new_string.strip()
 
 
-def fix_add_implicit_links_items(input_text, symbol_urls=None, unlinked=None):
+def fix_add_implicit_links_items(input_text, symbol_urls, unlinked=None):
     if not isinstance(input_text, str):
         # Its not something we can handle
         return input_text
@@ -1377,15 +1377,6 @@ def fix_add_implicit_links_items(input_text, symbol_urls=None, unlinked=None):
     def resolve_symbol(item_string):
         if len(item_string) < 2 or item_string in IMPLICIT_LINK_IGNORE:
             return None
-
-        if symbol_urls is None:
-            # Backwards-compatible fallback when called without a symbol map:
-            # require an underscore so plain acronyms are not turned into links.
-            if "_" not in item_string or item_string.endswith("_*"):
-                return None
-            return (
-                "#mav_commands" if item_string == "MAV_CMD" else f"#{item_string}"
-            )
 
         if item_string.endswith("_*"):
             prefix = item_string[:-1]
