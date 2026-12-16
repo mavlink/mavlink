@@ -272,6 +272,79 @@ class CmdParamRangeTests(ConsistencyCheckTestCase):
         )
 
 
+class CdegRangeTests(ConsistencyCheckTestCase):
+    """The range of a centidegree value must be in centidegrees too."""
+
+    def field_warnings(self, attrs):
+        field = parse_field(f'<field name="angle" {attrs}>desc</field>')
+        return self.warnings(check_field, "test.xml", "MY_MSG", field, {})
+
+    def test_range_in_degrees_warns(self):
+        # As first written for NAV_CONTROLLER_OUTPUT.nav_heading, when its
+        # units were changed from deg but its range was not
+        self.assertEqual(
+            self.field_warnings('type="uint16_t" units="cdeg" minValue="0" maxValue="359"'),
+            ['test.xml: Message MY_MSG field angle has units cdeg but minValue="0" maxValue="359" '
+             'looks like degrees (a full circle is 36000 cdeg)'],
+        )
+
+    def test_other_ranges_in_degrees_warn(self):
+        for attrs in ('minValue="0" maxValue="360"',
+                      'minValue="0" maxValue="359.99"',
+                      'minValue="-180" maxValue="180"',
+                      'minValue="-90" maxValue="90"',
+                      'minValue="-1" maxValue="359"',
+                      'maxValue="359"',
+                      'minValue="-180"'):
+            with self.subTest(attrs=attrs):
+                messages = self.field_warnings(f'type="int32_t" units="cdeg" {attrs}')
+                self.assertEqual(len(messages), 1)
+                self.assertIn("looks like degrees", messages[0])
+
+    def test_range_in_centidegrees_does_not_warn(self):
+        for attrs in ('type="uint16_t" minValue="0" maxValue="35999"',
+                      'type="uint16_t" minValue="0" maxValue="36000"',
+                      'type="int16_t" minValue="-18000" maxValue="18000"',
+                      'type="int16_t" minValue="-9000" maxValue="9000"',
+                      'type="float" minValue="0" maxValue="35999"',
+                      'type="uint16_t[4]" minValue="0" maxValue="35999"'):
+            with self.subTest(attrs=attrs):
+                self.assertEqual(self.field_warnings(f'units="cdeg" {attrs}'), [])
+
+    def test_no_range_or_only_a_limit_at_zero_or_unset_does_not_warn(self):
+        for attrs in ('', 'minValue="0"', 'minValue="-1"'):
+            with self.subTest(attrs=attrs):
+                self.assertEqual(self.field_warnings(f'type="int16_t" units="cdeg" {attrs}'), [])
+
+    def test_other_units_do_not_warn(self):
+        for units in ("deg", "cdeg/s"):
+            with self.subTest(units=units):
+                self.assertEqual(
+                    self.field_warnings(f'type="uint16_t" units="{units}" minValue="0" maxValue="359"'), [])
+
+    def test_range_not_fitting_type_warns(self):
+        self.assertEqual(
+            self.field_warnings('type="int16_t" units="cdeg" minValue="0" maxValue="35999"'),
+            ['test.xml: Message MY_MSG field angle has units cdeg but maxValue="35999" '
+             'does not fit in type: int16_t'],
+        )
+        self.assertEqual(
+            self.field_warnings('type="uint16_t[2]" units="cdeg" minValue="-18000" maxValue="18000"'),
+            ['test.xml: Message MY_MSG field angle has units cdeg but minValue="-18000" '
+             'does not fit in type: uint16_t'],
+        )
+
+    def test_cmd_param(self):
+        param = parse_param('<param index="4" units="cdeg" minValue="0" maxValue="360">desc</param>')
+        self.assertEqual(
+            self.warnings(check_cmd_param, "test.xml", "MY_CMD", param, {}),
+            ['test.xml: Command MY_CMD param 4 has units cdeg but minValue="0" maxValue="360" '
+             'looks like degrees (a full circle is 36000 cdeg)'],
+        )
+        param = parse_param('<param index="4" units="cdeg" minValue="0" maxValue="36000">desc</param>')
+        self.assertEqual(self.warnings(check_cmd_param, "test.xml", "MY_CMD", param, {}), [])
+
+
 class DeprecatedEnumReferenceTestCase(ConsistencyCheckTestCase):
     """A deprecated enum is skipped when the checker collects enums, so a
     reference to one is not found in `enums`. It still exists in the XML
