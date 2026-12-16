@@ -291,10 +291,18 @@ class MAVXML:
 
         return symbol_urls
 
-    def getMarkdown(self, external_symbol_urls=None):
-        """Generate Markdown for this XML file"""
+    def getMarkdown(self, external_symbol_urls=None, unlinked=None):
+        """Generate Markdown for this XML file.
+
+        Names that look like definitions but have no match are added to
+        ``unlinked``, only from entities defined in this dialect, so that each
+        is reported once (against the XML file that contains it) even though
+        common.md also renders the entities of the files it includes.
+        """
         symbol_urls = self.build_symbol_urls(external_symbol_urls)
-        unlinked = set()
+
+        def own(entity):
+            return unlinked if entity.basename == self.basename else None
         # markdownText = f"# {self.basename}\n\n"
         markdownText = ""
 
@@ -367,23 +375,17 @@ class MAVXML:
             markdownText += "## Messages\n\n"
         for message in self.messages.values():
             # Get markdown assuming base dialect of this XML
-            markdownText += message.getMarkdown(self.basename, symbol_urls, unlinked)
+            markdownText += message.getMarkdown(self.basename, symbol_urls, own(message))
 
         if len(self.enums):
             markdownText += "## Enumerated Types\n\n"
         for enum in self.enums.values():
-            markdownText += enum.getMarkdown(self.basename, symbol_urls, unlinked)
+            markdownText += enum.getMarkdown(self.basename, symbol_urls, own(enum))
 
         if len(self.commands):
             markdownText += "## Commands (MAV_CMD) {#mav_commands}\n\n"
         for command in self.commands.values():
-            markdownText += command.getMarkdown(self.basename, symbol_urls, unlinked)
-
-        if unlinked:
-            print(
-                f"Unlinked symbols in {self.basename}.md: "
-                + ", ".join(sorted(unlinked))
-            )
+            markdownText += command.getMarkdown(self.basename, symbol_urls, own(command))
 
         return markdownText
 
@@ -1035,7 +1037,11 @@ class MAVEnum:
             string += "\n\n"
         string += "Value | Name | Description\n--- | --- | ---\n"
         for entry in self.entries.values():
-            string += entry.getMarkdown(self.basename, symbol_urls, unlinked)
+            string += entry.getMarkdown(
+                self.basename,
+                symbol_urls,
+                unlinked if entry.basename == currentDialect else None,
+            )
         string += "\n"
 
         return string
@@ -1520,8 +1526,12 @@ class XMLFiles:
 
     def generateDocs(self, output_dir="."):
         external_symbol_urls = self.build_external_symbol_urls()
+        unlinked_by_dialect = {}
         for xmlfile in self.xml_dialects.values():
-            xmlString = xmlfile.getMarkdown(external_symbol_urls)
+            unlinked = set()
+            xmlString = xmlfile.getMarkdown(external_symbol_urls, unlinked)
+            if unlinked:
+                unlinked_by_dialect[xmlfile.basename] = unlinked
 
             # Create outputdir if it does not exist
             if not os.path.exists(output_dir):
@@ -1532,6 +1542,13 @@ class XMLFiles:
             with open(output_file, "w", encoding="utf-8") as f:
                 print(f"Generating: {output_file}")
                 f.write(xmlString)
+
+        # Names that look like definitions but match none (e.g. renamed or removed).
+        for dialect in sorted(unlinked_by_dialect, key=str.lower):
+            print(
+                f"Unlinked symbols in {dialect}.xml: "
+                + ", ".join(sorted(unlinked_by_dialect[dialect]))
+            )
 
     def generateIndexDoc(self, output_dir="."):
         # File for index
