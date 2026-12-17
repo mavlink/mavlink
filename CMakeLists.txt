@@ -32,7 +32,15 @@ option(MAVLINK_ENABLE_CXX "Also generate and install the C++11 (*.hpp) headers" 
 
 set(EXAMPLE_HEADER ${CMAKE_CURRENT_BINARY_DIR}/include/mavlink/${MAVLINK_DIALECT}/mavlink.h)
 
-if (MAVLINK_ENABLE_CXX)
+# mavgen's C++11 generator only supports MAVLink 2, so a MAVLink 1 build
+# generates only the C headers.
+set(GENERATE_CXX ${MAVLINK_ENABLE_CXX})
+if (GENERATE_CXX AND MAVLINK_VERSION VERSION_LESS 2.0)
+    message(STATUS "Not generating the C++11 headers: they need MAVLINK_VERSION 2.0")
+    set(GENERATE_CXX OFF)
+endif()
+
+if (GENERATE_CXX)
     set(GENERATE_CXX_COMMAND
         COMMAND ${CMAKE_COMMAND} -E env "PYTHONPATH=${CMAKE_CURRENT_BINARY_DIR}/pip-dependencies/" ${Python_EXECUTABLE}
         -m pymavlink.tools.mavgen
@@ -71,6 +79,7 @@ include(GNUInstallDirs)
 
 target_include_directories(mavlink
     INTERFACE
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 
@@ -90,7 +99,12 @@ install(EXPORT MAVLinkTargets
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/MAVLink
 )
 
-# For the build tree
+# For the build tree. MAVLinkConfig.cmake includes MAVLinkTargets.cmake, so
+# write one next to it.
+export(EXPORT MAVLinkTargets
+    FILE "${PROJECT_BINARY_DIR}/MAVLinkTargets.cmake"
+    NAMESPACE MAVLink::
+)
 configure_file(MAVLinkConfig.cmake.in
     "${PROJECT_BINARY_DIR}/MAVLinkConfig.cmake" @ONLY)
 # For the install tree
