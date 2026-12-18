@@ -5214,7 +5214,7 @@
     </message>
     <message id="7" name="AUTH_KEY">
       <description>Emit an encrypted signature / key identifying this system. PLEASE NOTE: This protocol has been kept simple, so transmitting the key requires an encrypted channel for true safety.</description>
-      <field type="char[32]" name="key">key</field>
+      <field type="char[32]" name="key">Key. NULL terminated if shorter than 32 chars, WITHOUT NULL termination if exactly 32 chars: receivers have to copy it into a 32+1 byte buffer and terminate it before using it as a string.</field>
     </message>
     <message id="8" name="LINK_NODE_STATUS">
       <deprecated since="2026-09" replaced_by="Nothing">Partially implemented PX4 v1.15 to v1.18 but no consumers and not fit for purpose.</deprecated>
@@ -6867,7 +6867,7 @@
     </message>
     <message id="250" name="DEBUG_VECT">
       <description>To debug something using a named 3D vector.</description>
-      <field type="char[10]" name="name" instance="true">Name</field>
+      <field type="char[10]" name="name" instance="true">Name. NULL terminated if shorter than 10 chars, WITHOUT NULL termination if exactly 10 chars: receivers have to copy it into a 10+1 byte buffer and terminate it before using it as a string.</field>
       <field type="uint64_t" name="time_usec" units="us">Timestamp (UNIX Epoch time or time since system boot). The receiving end can infer timestamp format (since 1.1.1970 or since system boot) by checking for the magnitude of the number.</field>
       <field type="float" name="x">x</field>
       <field type="float" name="y">y</field>
@@ -6876,13 +6876,13 @@
     <message id="251" name="NAMED_VALUE_FLOAT">
       <description>Send a key-value pair as float. The use of this message is discouraged for normal packets, but a quite efficient way for testing new messages and getting experimental debug output.</description>
       <field type="uint32_t" name="time_boot_ms" units="ms">Timestamp (time since system boot).</field>
-      <field type="char[10]" name="name" instance="true">Name of the debug variable</field>
+      <field type="char[10]" name="name" instance="true">Name of the debug variable. NULL terminated if shorter than 10 chars, WITHOUT NULL termination if exactly 10 chars: receivers have to copy it into a 10+1 byte buffer and terminate it before using it as a string.</field>
       <field type="float" name="value">Floating point value</field>
     </message>
     <message id="252" name="NAMED_VALUE_INT">
       <description>Send a key-value pair as integer. The use of this message is discouraged for normal packets, but a quite efficient way for testing new messages and getting experimental debug output.</description>
       <field type="uint32_t" name="time_boot_ms" units="ms">Timestamp (time since system boot).</field>
-      <field type="char[10]" name="name" instance="true">Name of the debug variable</field>
+      <field type="char[10]" name="name" instance="true">Name of the debug variable. NULL terminated if shorter than 10 chars, WITHOUT NULL termination if exactly 10 chars: receivers have to copy it into a 10+1 byte buffer and terminate it before using it as a string.</field>
       <field type="int32_t" name="value">Signed integer value</field>
     </message>
     <message id="253" name="STATUSTEXT">
@@ -6917,15 +6917,15 @@
       <description>Control vehicle tone generation (buzzer). The tune format is MAVLink QBasic 1.1 PLAY: https://mavlink.io/en/services/tune.html#mavlink_qbasic_play.</description>
       <field type="uint8_t" name="target_system">System ID</field>
       <field type="uint8_t" name="target_component">Component ID</field>
-      <field type="char[30]" name="tune">tune in board specific format</field>
+      <field type="char[30]" name="tune">tune in board specific format. NULL terminated if shorter than 30 chars, WITHOUT NULL termination if exactly 30 chars, in which case the tune continues in tune2.</field>
       <extensions/>
-      <field type="char[200]" name="tune2">tune extension (appended to tune)</field>
+      <field type="char[200]" name="tune2">tune extension (appended to tune). NULL terminated if shorter than 200 chars, WITHOUT NULL termination if exactly 200 chars: receivers have to copy it into a 200+1 byte buffer and terminate it before using it as a string.</field>
     </message>
     <message id="259" name="CAMERA_INFORMATION">
       <description>Information about a camera. Can be requested with a MAV_CMD_REQUEST_MESSAGE command.</description>
       <field type="uint32_t" name="time_boot_ms" units="ms">Timestamp (time since system boot).</field>
-      <field type="uint8_t[32]" name="vendor_name">Name of the camera vendor</field>
-      <field type="uint8_t[32]" name="model_name">Name of the camera model</field>
+      <field type="uint8_t[32]" name="vendor_name">Name of the camera vendor. NULL terminated if shorter than 32 chars, WITHOUT NULL termination if exactly 32 chars: receivers have to copy it into a 32+1 byte buffer and terminate it before using it as a string.</field>
+      <field type="uint8_t[32]" name="model_name">Name of the camera model. NULL terminated if shorter than 32 chars, WITHOUT NULL termination if exactly 32 chars: receivers have to copy it into a 32+1 byte buffer and terminate it before using it as a string.</field>
       <field type="uint32_t" name="firmware_version" invalid="0">Version of the camera firmware, encoded as: `(Dev &amp; 0xff) &lt;&lt; 24 + (Patch &amp; 0xff) &lt;&lt; 16 + (Minor &amp; 0xff) &lt;&lt; 8 + (Major &amp; 0xff)`. Use 0 if not known.</field>
       <field type="float" name="focal_length" units="mm" invalid="NaN">Focal length. Use NaN if not known.</field>
       <field type="float" name="sensor_size_h" units="mm" invalid="NaN">Image sensor size horizontal. Use NaN if not known.</field>
@@ -6998,7 +6998,7 @@
       <field type="float[4]" name="q">Quaternion of camera orientation (w, x, y, z order, zero-rotation is 1, 0, 0, 0)</field>
       <field type="int32_t" name="image_index">Zero based index of this image (i.e. a new image will have index CAMERA_CAPTURE_STATUS.image count -1)</field>
       <field type="int8_t" name="capture_result" enum="MAV_BOOL">Image was captured successfully (MAV_BOOL_TRUE). Values not equal to 0 or 1 are invalid.</field>
-      <field type="char[205]" name="file_url">URL of image taken. Either local storage or http://foo.jpg if camera provides an HTTP interface.</field>
+      <field type="char[205]" name="file_url">URL of image taken. Either local storage or http://foo.jpg if camera provides an HTTP interface. NULL terminated if shorter than 205 chars, WITHOUT NULL termination if exactly 205 chars: receivers have to copy it into a 205+1 byte buffer and terminate it before using it as a string.</field>
     </message>
     <message id="264" name="FLIGHT_INFORMATION">
       <description>Flight information.
@@ -7060,8 +7060,8 @@
       <field type="uint32_t" name="bitrate" units="bits/s">Bit rate.</field>
       <field type="uint16_t" name="rotation" units="deg">Video image rotation clockwise.</field>
       <field type="uint16_t" name="hfov" units="deg">Horizontal Field of view.</field>
-      <field type="char[32]" name="name">Stream name.</field>
-      <field type="char[160]" name="uri">Video stream URI (TCP, RTSP or SRT URI ground station should connect to) or port number (UDP port ground station should listen to).</field>
+      <field type="char[32]" name="name">Stream name. NULL terminated if shorter than 32 chars, WITHOUT NULL termination if exactly 32 chars: receivers have to copy it into a 32+1 byte buffer and terminate it before using it as a string.</field>
+      <field type="char[160]" name="uri">Video stream URI (TCP, RTSP or SRT URI ground station should connect to) or port number (UDP port ground station should listen to). NULL terminated if shorter than 160 chars, WITHOUT NULL termination if exactly 160 chars: receivers have to copy it into a 160+1 byte buffer and terminate it before using it as a string.</field>
       <extensions/>
       <field type="uint8_t" name="encoding" enum="VIDEO_STREAM_ENCODING">Encoding of stream.</field>
       <field type="uint8_t" name="camera_device_id" default="0" minValue="0" maxValue="6">Camera id of a non-MAVLink camera attached to an autopilot (1-6).  0 if the component is a MAVLink camera (with its own component id).</field>
@@ -7178,9 +7178,9 @@
     <message id="283" name="GIMBAL_DEVICE_INFORMATION">
       <description>Information about a low level gimbal. This message should be requested by the gimbal manager or a ground station using MAV_CMD_REQUEST_MESSAGE. The maximum angles and rates are the limits by hardware. However, the limits by software used are likely different/smaller and dependent on mode/settings/etc..</description>
       <field type="uint32_t" name="time_boot_ms" units="ms">Timestamp (time since system boot).</field>
-      <field type="char[32]" name="vendor_name">Name of the gimbal vendor.</field>
-      <field type="char[32]" name="model_name">Name of the gimbal model.</field>
-      <field type="char[32]" name="custom_name">Custom name of the gimbal given to it by the user.</field>
+      <field type="char[32]" name="vendor_name">Name of the gimbal vendor. NULL terminated if shorter than 32 chars, WITHOUT NULL termination if exactly 32 chars: receivers have to copy it into a 32+1 byte buffer and terminate it before using it as a string.</field>
+      <field type="char[32]" name="model_name">Name of the gimbal model. NULL terminated if shorter than 32 chars, WITHOUT NULL termination if exactly 32 chars: receivers have to copy it into a 32+1 byte buffer and terminate it before using it as a string.</field>
+      <field type="char[32]" name="custom_name">Custom name of the gimbal given to it by the user. NULL terminated if shorter than 32 chars, WITHOUT NULL termination if exactly 32 chars: receivers have to copy it into a 32+1 byte buffer and terminate it before using it as a string.</field>
       <field type="uint32_t" name="firmware_version">Version of the gimbal firmware, encoded as: `(Dev &amp; 0xff) &lt;&lt; 24 + (Patch &amp; 0xff) &lt;&lt; 16 + (Minor &amp; 0xff) &lt;&lt; 8 + (Major &amp; 0xff)`.</field>
       <field type="uint32_t" name="hardware_version">Version of the gimbal hardware, encoded as: `(Dev &amp; 0xff) &lt;&lt; 24 + (Patch &amp; 0xff) &lt;&lt; 16 + (Minor &amp; 0xff) &lt;&lt; 8 + (Major &amp; 0xff)`.</field>
       <field type="uint64_t" name="uid" invalid="0">UID of gimbal hardware (0 if unknown).</field>
@@ -7332,8 +7332,8 @@
     </message>
     <message id="299" name="WIFI_CONFIG_AP">
       <description>Configure WiFi AP SSID, password, and mode. This message is re-emitted as an acknowledgement by the AP. The message may also be explicitly requested using MAV_CMD_REQUEST_MESSAGE</description>
-      <field type="char[32]" name="ssid">Name of Wi-Fi network (SSID). Blank to leave it unchanged when setting. Current SSID when sent back as a response.</field>
-      <field type="char[64]" name="password">Password. Blank for an open AP. MD5 hash when message is sent back as a response.</field>
+      <field type="char[32]" name="ssid">Name of Wi-Fi network (SSID). Blank to leave it unchanged when setting. Current SSID when sent back as a response. NULL terminated if shorter than 32 chars, WITHOUT NULL termination if exactly 32 chars: receivers have to copy it into a 32+1 byte buffer and terminate it before using it as a string.</field>
+      <field type="char[64]" name="password">Password. Blank for an open AP. MD5 hash when message is sent back as a response. NULL terminated if shorter than 64 chars, WITHOUT NULL termination if exactly 64 chars: receivers have to copy it into a 64+1 byte buffer and terminate it before using it as a string.</field>
       <extensions/>
       <field type="int8_t" name="mode" enum="WIFI_CONFIG_AP_MODE">WiFi Mode.</field>
       <field type="int8_t" name="response" enum="WIFI_CONFIG_AP_RESPONSE">Message acceptance response (sent back to GS).</field>
@@ -7387,7 +7387,7 @@
       </description>
       <field type="uint64_t" name="time_usec" units="us">Timestamp (UNIX Epoch time or time since system boot). The receiving end can infer timestamp format (since 1.1.1970 or since system boot) by checking for the magnitude of the number.</field>
       <field type="uint32_t" name="uptime_sec" units="s">Time since the start-up of the node.</field>
-      <field type="char[80]" name="name">Node name string. For example, "sapog.px4.io".</field>
+      <field type="char[80]" name="name">Node name string. For example, "sapog.px4.io". NULL terminated if shorter than 80 chars, WITHOUT NULL termination if exactly 80 chars: receivers have to copy it into a 80+1 byte buffer and terminate it before using it as a string.</field>
       <field type="uint8_t" name="hw_version_major">Hardware major version number.</field>
       <field type="uint8_t" name="hw_version_minor">Hardware minor version number.</field>
       <field type="uint8_t[16]" name="hw_unique_id">Hardware unique 128-bit ID.</field>
@@ -7540,10 +7540,10 @@
         The message may also be explicitly requested using MAV_CMD_REQUEST_MESSAGE.</description>
       <field type="uint8_t" name="enable_lte">Enable/disable LTE. 0: setting unchanged, 1: disabled, 2: enabled. Current setting when sent back as a response.</field>
       <field type="uint8_t" name="enable_pin">Enable/disable PIN on the SIM card. 0: setting unchanged, 1: disabled, 2: enabled. Current setting when sent back as a response.</field>
-      <field type="char[16]" name="pin">PIN sent to the SIM card. Blank when PIN is disabled. Empty when message is sent back as a response.</field>
-      <field type="char[16]" name="new_pin">New PIN when changing the PIN. Blank to leave it unchanged. Empty when message is sent back as a response.</field>
-      <field type="char[32]" name="apn">Name of the cellular APN. Blank to leave it unchanged. Current APN when sent back as a response.</field>
-      <field type="char[16]" name="puk">Required PUK code in case the user failed to authenticate 3 times with the PIN. Empty when message is sent back as a response.</field>
+      <field type="char[16]" name="pin">PIN sent to the SIM card. Blank when PIN is disabled. Empty when message is sent back as a response. NULL terminated if shorter than 16 chars, WITHOUT NULL termination if exactly 16 chars: receivers have to copy it into a 16+1 byte buffer and terminate it before using it as a string.</field>
+      <field type="char[16]" name="new_pin">New PIN when changing the PIN. Blank to leave it unchanged. Empty when message is sent back as a response. NULL terminated if shorter than 16 chars, WITHOUT NULL termination if exactly 16 chars: receivers have to copy it into a 16+1 byte buffer and terminate it before using it as a string.</field>
+      <field type="char[32]" name="apn">Name of the cellular APN. Blank to leave it unchanged. Current APN when sent back as a response. NULL terminated if shorter than 32 chars, WITHOUT NULL termination if exactly 32 chars: receivers have to copy it into a 32+1 byte buffer and terminate it before using it as a string.</field>
+      <field type="char[16]" name="puk">Required PUK code in case the user failed to authenticate 3 times with the PIN. Empty when message is sent back as a response. NULL terminated if shorter than 16 chars, WITHOUT NULL termination if exactly 16 chars: receivers have to copy it into a 16+1 byte buffer and terminate it before using it as a string.</field>
       <field type="uint8_t" name="roaming">Enable/disable roaming. 0: setting unchanged, 1: disabled, 2: enabled. Current setting when sent back as a response.</field>
       <field type="uint8_t" name="response" enum="CELLULAR_CONFIG_RESPONSE">Message acceptance response (sent back to GS).</field>
     </message>
@@ -7585,7 +7585,7 @@
     <message id="350" name="DEBUG_FLOAT_ARRAY">
       <description>Large debug/prototyping array. The message uses the maximum available payload for data. The array_id and name fields are used to discriminate between messages in code and in user interfaces (respectively). Do not use in production code.</description>
       <field type="uint64_t" name="time_usec" units="us">Timestamp (UNIX Epoch time or time since system boot). The receiving end can infer timestamp format (since 1.1.1970 or since system boot) by checking for the magnitude of the number.</field>
-      <field type="char[10]" name="name">Name, for human-friendly display in a Ground Control Station</field>
+      <field type="char[10]" name="name">Name, for human-friendly display in a Ground Control Station. NULL terminated if shorter than 10 chars, WITHOUT NULL termination if exactly 10 chars: receivers have to copy it into a 10+1 byte buffer and terminate it before using it as a string.</field>
       <field type="uint16_t" name="array_id" instance="true">Unique ID used to discriminate between arrays</field>
       <extensions/>
       <field type="float[58]" name="data">data</field>
