@@ -115,11 +115,55 @@ def check_enum(enum, file_name):
     return {"name": name, "bitmask": bitmask, "values": values}
 
 
+def check_range_fits_type(file_name, label, element):
+    """The minValue and maxValue of a field must fit in its type. Bounds are
+    compared as integers where they are written as integers, as a float can't
+    hold the limits of the 64-bit types exactly. Fields of float type, and
+    command params (which have no type), are not checked."""
+    type = (element.get('type') or '').split('[')[0]
+    if type not in types:
+        return
+
+    for attr in ('minValue', 'maxValue'):
+        text = element.get(attr)
+        if text is None:
+            continue
+        try:
+            value = int(text)
+        except ValueError:
+            value = float(text)
+        if not types[type][0] <= value <= types[type][1]:
+            warn(f'{file_name}: {label} {attr}="{text}" does not fit in type: {type}')
+
+
+def check_cdeg_range(file_name, label, element):
+    """The minValue and maxValue of a field or param in centidegrees must also
+    be in centidegrees.
+
+    A range that never goes beyond +-360 is taken to have been written in
+    degrees, as it would be less than four degrees wide either side of zero.
+    Bounds of +-1 are ignored, as -1 is used to mean "not set"."""
+    if element.get('units') != 'cdeg':
+        return
+
+    bounds = {attr: float(element.get(attr))
+              for attr in ('minValue', 'maxValue') if element.get(attr) is not None}
+    if not bounds:
+        return
+
+    if 1 < max(abs(value) for value in bounds.values()) <= 360:
+        text = " ".join(f'{attr}="{element.get(attr)}"' for attr in bounds)
+        warn(f"{file_name}: {label} has units cdeg but {text} looks like degrees (a full circle is 36000 cdeg)")
+
+
 def check_field(file_name, msg_name, field, enums, deprecated_enums=frozenset()):
     name = field.get('name')
     enum = field.get('enum')
     units = field.get('units')
     display = field.get('display')
+
+    check_range_fits_type(file_name, f"Message {msg_name} field {name}", field)
+    check_cdeg_range(file_name, f"Message {msg_name} field {name}", field)
 
     # Enum with units doesn't make sense
     if enum is not None and units is not None:
@@ -164,6 +208,8 @@ def check_cmd_param(file_name, cmd_name, entry, enums, deprecated_enums=frozense
     minValue = entry.get('minValue')
     maxValue = entry.get('maxValue')
     increment = entry.get('increment')
+
+    check_cdeg_range(file_name, f"Command {cmd_name} param {index}", entry)
 
     # Enum with units doesn't make sense
     if enum is not None and units is not None:
@@ -333,6 +379,8 @@ XML consistency parser.
 
 Checks XML definition files in ../message_definitions/v1.0/.
 Warns on consistency errors such as flag enums that do not include bitmask attributes, and so on.
+Also checks that every field's minValue and maxValue fit in its type, and that
+ranges of centidegree (cdeg) values are not given in degrees.
 Also checks that since dates are valid and not in the future. In the managed dialects
 (common, minimal, standard, development) every <wip> must have a since date and be
 followed by the standard work-in-progress comment, and everything in development.xml
