@@ -668,6 +668,111 @@
         <description>Exhaust-gas-recirculation (EGR) system fault.</description>
       </entry>
     </enum>
+    <enum name="PARACHUTE_TRIGGER_FLAGS" bitmask="true">
+      <wip since="2026-12"/>
+      <!-- This enum is work-in-progress and it can therefore change. It should NOT be used in stable production environments. -->
+      <description>Parachute trigger sources and trigger options (reported as armed sources in PARACHUTE_STATUS.arm_status).</description>
+      <entry value="1" name="PARACHUTE_TRIGGER_FLAGS_MANUAL_RF_CHANNEL">
+        <description>Manual trigger from a parachute-specific RF channel (e.g. ground-based trigger device).</description>
+      </entry>
+      <entry value="2" name="PARACHUTE_TRIGGER_FLAGS_ATS">
+        <description>Automatic trigger system (ATS): the parachute triggers itself from its own sensors.</description>
+      </entry>
+      <entry value="4" name="PARACHUTE_TRIGGER_FLAGS_FC">
+        <description>Flight controller trigger (e.g. MAVLink from the autopilot, PWM, DroneCAN).</description>
+      </entry>
+      <entry value="8" name="PARACHUTE_TRIGGER_FLAGS_OFFBOARD">
+        <description>Offboard computer trigger (via MAVLink).</description>
+      </entry>
+      <entry value="16" name="PARACHUTE_TRIGGER_FLAGS_GEOFENCE">
+        <description>Geofence trigger evaluated by the parachute. The parachute fetches the geofence using the mission protocol. Enabled and disabled together with the ATS using MAV_CMD_DO_PARACHUTE.</description>
+      </entry>
+      <!-- Value 32 is not used: it was a flight termination pre-check flag in an earlier proposal and may be set by existing devices. -->
+      <entry value="64" name="PARACHUTE_TRIGGER_FLAGS_ATS_AUTO_ARM">
+        <description>The parachute arms its ATS by itself above PARACHUTE_STATUS.ats_arm_altitude. If not set, the ATS has to be armed by command. The ATS is always disarmed below that height. Only applies while the parachute is enabled: MAV_CMD_DO_PARACHUTE with PARACHUTE_DISABLE takes precedence and the ATS stays disarmed until PARACHUTE_ENABLE is received or the parachute reboots.</description>
+      </entry>
+    </enum>
+    <enum name="PARACHUTE_DEPLOY_REASON">
+      <wip since="2026-12"/>
+      <!-- This enum is work-in-progress and it can therefore change. It should NOT be used in stable production environments. -->
+      <description>Reason for parachute deployment (reported in PARACHUTE_STATUS.deployment_status).</description>
+      <entry value="0" name="PARACHUTE_DEPLOY_REASON_NONE">
+        <description>None (parachute has not deployed).</description>
+      </entry>
+      <entry value="1" name="PARACHUTE_DEPLOY_REASON_MANUAL_RF_CHANNEL">
+        <description>Manual trigger from a parachute-specific RF channel.</description>
+      </entry>
+      <entry value="2" name="PARACHUTE_DEPLOY_REASON_ATS">
+        <description>Automatic trigger system (ATS).</description>
+      </entry>
+      <entry value="3" name="PARACHUTE_DEPLOY_REASON_FC">
+        <description>Flight controller.</description>
+      </entry>
+      <entry value="4" name="PARACHUTE_DEPLOY_REASON_OFFBOARD">
+        <description>Offboard computer (via MAVLink).</description>
+      </entry>
+      <entry value="5" name="PARACHUTE_DEPLOY_REASON_GEOFENCE">
+        <description>Geofence evaluated by the parachute.</description>
+      </entry>
+    </enum>
+    <enum name="PARACHUTE_SAFETY_FLAGS" bitmask="true">
+      <wip since="2026-12"/>
+      <!-- This enum is work-in-progress and it can therefore change. It should NOT be used in stable production environments. -->
+      <description>Parachute flags related to safety and deployment readiness (reported in PARACHUTE_STATUS.safety_status).</description>
+      <entry value="1" name="PARACHUTE_SAFETY_FLAGS_GROUND_CLEARED">
+        <description>The parachute has cleared a safe distance from the ground for deployment.</description>
+      </entry>
+      <entry value="2" name="PARACHUTE_SAFETY_FLAGS_ON_GROUND">
+        <description>The parachute's own sensors confirm it is stably on the ground.</description>
+      </entry>
+      <entry value="4" name="PARACHUTE_SAFETY_FLAGS_GEOFENCE_MISSION_SET">
+        <description>The parachute has downloaded a geofence and can be triggered by it.</description>
+      </entry>
+      <entry value="8" name="PARACHUTE_SAFETY_FLAGS_TRIGGER_PENDING">
+        <description>The trigger condition of a disarmed trigger source is currently met. Arming that source deploys the parachute immediately (e.g. ATS disarmed while outside the geofence).</description>
+      </entry>
+    </enum>
+    <enum name="PARACHUTE_ERROR_FLAGS" bitmask="true">
+      <wip since="2026-12"/>
+      <!-- This enum is work-in-progress and it can therefore change. It should NOT be used in stable production environments. -->
+      <description>Parachute error flags (reported in PARACHUTE_STATUS.error_status). 0: no error. Details are vendor-specific and should be reported with STATUSTEXT or events.</description>
+      <entry value="1" name="PARACHUTE_ERROR_FLAGS_BAROMETER_ERROR">
+        <description>There is an error with the parachute's barometer.</description>
+      </entry>
+      <entry value="2" name="PARACHUTE_ERROR_FLAGS_IMU_ERROR">
+        <description>There is an error with the parachute's IMU.</description>
+      </entry>
+      <entry value="4" name="PARACHUTE_ERROR_FLAGS_RF_CONNECTION_ERROR">
+        <description>There is an error with the parachute's RF device used for manual triggering.</description>
+      </entry>
+      <entry value="8" name="PARACHUTE_ERROR_FLAGS_LOW_POWER">
+        <description>The parachute's energy storage is low.</description>
+      </entry>
+      <entry value="16" name="PARACHUTE_ERROR_FLAGS_FC_CONNECTION_ERROR">
+        <description>There is an error with the connection between parachute and flight controller.</description>
+      </entry>
+      <entry value="32" name="PARACHUTE_ERROR_FLAGS_POD_CONNECTION_ERROR">
+        <description>There is an error with the deployment mechanism (e.g. parachute pod not connected).</description>
+      </entry>
+      <entry value="64" name="PARACHUTE_ERROR_FLAGS_CHARGING_FAILED">
+        <description>Charging of the parachute's energy storage failed.</description>
+      </entry>
+      <entry value="128" name="PARACHUTE_ERROR_FLAGS_EXTERNAL_POWER_ERROR">
+        <description>There is an error with the parachute's external power source.</description>
+      </entry>
+      <entry value="256" name="PARACHUTE_ERROR_FLAGS_GPS_ERROR">
+        <description>There is an error with the parachute's GNSS receiver.</description>
+      </entry>
+      <entry value="512" name="PARACHUTE_ERROR_FLAGS_LOGGING_ERROR">
+        <description>There is an error with the parachute's internal logging.</description>
+      </entry>
+      <entry value="1024" name="PARACHUTE_ERROR_FLAGS_MODULE_RETIRED">
+        <description>The parachute is retired or needs service.</description>
+      </entry>
+      <entry value="2048" name="PARACHUTE_ERROR_FLAGS_IMU_CALIBRATION_ERROR">
+        <description>The parachute's IMU needs calibration.</description>
+      </entry>
+    </enum>
   </enums>
   <messages>
     <message id="354" name="SET_VELOCITY_LIMITS">
@@ -726,6 +831,18 @@
         Conversion to PWM: (x * 5/32) + 1500.
         Unused channels must be set to 0 to enable MAVLink 2 trailing-zero trimming.
       </field>
+    </message>
+    <message id="430" name="PARACHUTE_STATUS">
+      <wip since="2026-12"/>
+      <!-- This message is work-in-progress and it can therefore change. It should NOT be used in stable production environments. -->
+      <description>Status of a parachute recovery system. Emitted at 1 Hz and on every change by a component with HEARTBEAT.type MAV_TYPE_PARACHUTE.</description>
+      <field type="uint32_t" name="time_boot_ms" units="ms">Timestamp (time since parachute boot).</field>
+      <field type="uint32_t" name="error_status" enum="PARACHUTE_ERROR_FLAGS">Error flags. 0: no error.</field>
+      <field type="uint8_t" name="arm_status" enum="PARACHUTE_TRIGGER_FLAGS">Trigger sources that are currently armed. PARACHUTE_TRIGGER_FLAGS_ATS_AUTO_ARM is an option, not a source: the parachute is disarmed if no other flag is set.</field>
+      <field type="uint8_t" name="deployment_status" enum="PARACHUTE_DEPLOY_REASON">Reason for deployment. Set when a trigger is accepted and latched until the parachute is reset. PARACHUTE_DEPLOY_REASON_NONE: not triggered.</field>
+      <field type="uint8_t" name="safety_status" enum="PARACHUTE_SAFETY_FLAGS">Safety and deployment-readiness flags.</field>
+      <field type="uint8_t" name="ats_arm_altitude" units="m" invalid="0">Height above the takeoff point below which the ATS is disarmed, and above which it arms itself if PARACHUTE_TRIGGER_FLAGS_ATS_AUTO_ARM is set. 0: not provided.</field>
+      <field type="char[11]" name="parachute_packed_date">Parachute packed date (YYYY-MM-DD, ISO 8601) in ASCII, 0 terminated. All 0: not provided.</field>
     </message>
     <message id="441" name="GNSS_INTEGRITY">
       <wip since="2024-06"/>
