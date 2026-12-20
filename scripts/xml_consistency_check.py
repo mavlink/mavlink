@@ -41,6 +41,9 @@ SINCE_PATTERN = re.compile(r"20\d{2}-(0[1-9]|1[012])")
 WIP_COMMENT = ("This {} is work-in-progress and it can therefore change. "
                "It should NOT be used in stable production environments.")
 
+# Entry value forms allowed by mavschema.xsd (decimal, hex, binary, 2**N).
+POWER_OF_TWO_PATTERN = re.compile(r"2\*\*\d{1,2}")
+
 warning_count = 0
 allowed_count = 0
 allowlist = set()
@@ -62,6 +65,18 @@ def warn(message):
         warning_count += 1
 
 
+def parse_entry_value(text):
+    """Parse an explicit enum entry value using the schema/generator forms."""
+    if POWER_OF_TWO_PATTERN.fullmatch(text):
+        return 2 ** int(text[3:])
+    for base in (0, 10):
+        try:
+            return int(text, base)
+        except ValueError:
+            continue
+    raise ValueError(f"invalid enum entry value: {text!r}")
+
+
 def check_enum(enum, file_name):
     name = None
     bitmask = None
@@ -77,8 +92,16 @@ def check_enum(enum, file_name):
 
     values = []
     enumEntries = enum.find_all('entry')
+    highest_value = 0
     for entry in enumEntries:
-        values.append(int(entry.get('value'), 0))
+        raw_value = entry.get('value')
+        if raw_value is None:
+            # mavparse auto-numbers entries without value as previous highest + 1.
+            value = highest_value + 1
+        else:
+            value = parse_entry_value(raw_value)
+        highest_value = max(highest_value, value)
+        values.append(value)
 
     # Check for duplicate values
     for a, b in itertools.combinations(values, 2):
