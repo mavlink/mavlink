@@ -417,6 +417,21 @@ class RangeFitsTypeTests(ConsistencyCheckTestCase):
             ['test.xml: Message MY_MSG field value maxValue="NaN" does not fit in type: uint8_t'],
         )
 
+    def test_unreadable_bound_warns(self):
+        # 1e1000000000000000000 is a valid xs:float, but too big for a Decimal
+        for text in ("abc", "1e1000000000000000000"):
+            with self.subTest(text=text):
+                self.assertEqual(
+                    self.field_warnings(f'type="uint8_t" maxValue="{text}"'),
+                    [f'test.xml: Message MY_MSG field value maxValue="{text}" could not be read as a number'],
+                )
+
+    def test_unreadable_cdeg_bound_warns_once(self):
+        self.assertEqual(
+            self.field_warnings('type="uint16_t" units="cdeg" minValue="0" maxValue="abc"'),
+            ['test.xml: Message MY_MSG field value maxValue="abc" could not be read as a number'],
+        )
+
     def test_float_types_are_not_checked(self):
         for type in ("float", "double"):
             with self.subTest(type=type):

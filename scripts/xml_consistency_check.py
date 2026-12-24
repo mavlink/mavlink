@@ -11,7 +11,7 @@ import os
 import re
 import itertools
 import math
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from datetime import datetime, timedelta, timezone
 
 from argparse import ArgumentParser, RawDescriptionHelpFormatter
@@ -130,7 +130,12 @@ def check_range_fits_type(file_name, label, element):
         text = element.get(attr)
         if text is None:
             continue
-        value = Decimal(text)
+        try:
+            value = Decimal(text)
+        except InvalidOperation:
+            # not a number, or an exponent too big for a Decimal
+            warn(f'{file_name}: {label} {attr}="{text}" could not be read as a number')
+            continue
         # a NaN can't be compared, and fits no integer type
         if value.is_nan() or not types[type][0] <= value <= types[type][1]:
             warn(f'{file_name}: {label} {attr}="{text}" does not fit in type: {type}')
@@ -148,8 +153,12 @@ def check_cdeg_range(file_name, label, element):
     if element.get('units') != 'cdeg':
         return
 
-    bounds = {attr: float(element.get(attr))
-              for attr in ('minValue', 'maxValue') if element.get(attr) is not None}
+    try:
+        bounds = {attr: float(element.get(attr))
+                  for attr in ('minValue', 'maxValue') if element.get(attr) is not None}
+    except ValueError:
+        # not a number: check_range_fits_type says so for a field
+        return
     if not bounds:
         return
     if 'maxValue' not in bounds and bounds['minValue'] > 0:
@@ -385,7 +394,7 @@ XML consistency parser.
 
 Checks XML definition files in ../message_definitions/v1.0/.
 Warns on consistency errors such as flag enums that do not include bitmask attributes, and so on.
-Also checks that every field's minValue and maxValue fit in its type, and that
+Also checks that every integer field's minValue and maxValue fit in its type, and that
 ranges of centidegree (cdeg) values are not given in degrees.
 Also checks that since dates are valid and not in the future. In the managed dialects
 (common, minimal, standard, development) every <wip> must have a since date and be
