@@ -5380,11 +5380,11 @@
       <field type="int16_t" name="temperature">Raw Temperature measurement (raw)</field>
     </message>
     <message id="29" name="SCALED_PRESSURE">
-      <description>Pressure readings for a setup consisting of one absolute and one differential pressure sensor. Pressure values are 0 if not supplied.</description>
+      <description>Pressure readings for a setup consisting of one absolute and one differential pressure sensor.</description>
       <field type="uint32_t" name="time_boot_ms" units="ms">Timestamp (time since system boot).</field>
-      <field type="float" name="press_abs" units="hPa" invalid="0">Absolute pressure</field>
-      <field type="float" name="press_diff" units="hPa" invalid="0">Differential pressure</field>
-      <field type="int16_t" name="temperature" units="cdegC">Absolute pressure temperature</field>
+      <field type="float" name="press_abs" units="hPa" invalid="NaN">Absolute pressure. NaN if not supplied. Receivers should also treat 0 as not supplied (sent by older implementations).</field>
+      <field type="float" name="press_diff" units="hPa" invalid="NaN">Differential pressure. NaN if not supplied. Older implementations send 0, which cannot be distinguished from a real reading.</field>
+      <field type="int16_t" name="temperature" units="cdegC" invalid="INT16_MAX">Absolute pressure temperature. INT16_MAX if not supplied. Older implementations send 0, which cannot be distinguished from a real reading.</field>
       <extensions/>
       <field type="int16_t" name="temperature_press_diff" units="cdegC" invalid="0">Differential pressure temperature (0, if not available). Report values of 0 (or 1) as 1 cdegC.</field>
     </message>
@@ -6494,11 +6494,11 @@
       <field type="uint16_t" name="loaded">Number of 4x4 terrain blocks in memory</field>
     </message>
     <message id="137" name="SCALED_PRESSURE2">
-      <description>Pressure readings for a second setup, consisting of one absolute and one differential pressure sensor. Pressure values are 0 if not supplied.</description>
+      <description>Pressure readings for a second setup, consisting of one absolute and one differential pressure sensor.</description>
       <field type="uint32_t" name="time_boot_ms" units="ms">Timestamp (time since system boot).</field>
-      <field type="float" name="press_abs" units="hPa" invalid="0">Absolute pressure</field>
-      <field type="float" name="press_diff" units="hPa" invalid="0">Differential pressure</field>
-      <field type="int16_t" name="temperature" units="cdegC">Absolute pressure temperature</field>
+      <field type="float" name="press_abs" units="hPa" invalid="NaN">Absolute pressure. NaN if not supplied. Receivers should also treat 0 as not supplied (sent by older implementations).</field>
+      <field type="float" name="press_diff" units="hPa" invalid="NaN">Differential pressure. NaN if not supplied. Older implementations send 0, which cannot be distinguished from a real reading.</field>
+      <field type="int16_t" name="temperature" units="cdegC" invalid="INT16_MAX">Absolute pressure temperature. INT16_MAX if not supplied. Older implementations send 0, which cannot be distinguished from a real reading.</field>
       <extensions/>
       <field type="int16_t" name="temperature_press_diff" units="cdegC" invalid="0">Differential pressure temperature (0, if not available). Report values of 0 (or 1) as 1 cdegC.</field>
     </message>
@@ -6545,11 +6545,11 @@
       <field type="uint8_t[120]" name="storage">The storage path the autopilot wants the URI to be stored in. Will only be valid if the transfer_type has a storage associated (e.g. MAVLink FTP).</field>
     </message>
     <message id="143" name="SCALED_PRESSURE3">
-      <description>Pressure readings for a third setup, consisting of one absolute and one differential pressure sensor. Pressure values are 0 if not supplied.</description>
+      <description>Pressure readings for a third setup, consisting of one absolute and one differential pressure sensor.</description>
       <field type="uint32_t" name="time_boot_ms" units="ms">Timestamp (time since system boot).</field>
-      <field type="float" name="press_abs" units="hPa" invalid="0">Absolute pressure</field>
-      <field type="float" name="press_diff" units="hPa" invalid="0">Differential pressure</field>
-      <field type="int16_t" name="temperature" units="cdegC">Absolute pressure temperature</field>
+      <field type="float" name="press_abs" units="hPa" invalid="NaN">Absolute pressure. NaN if not supplied. Receivers should also treat 0 as not supplied (sent by older implementations).</field>
+      <field type="float" name="press_diff" units="hPa" invalid="NaN">Differential pressure. NaN if not supplied. Older implementations send 0, which cannot be distinguished from a real reading.</field>
+      <field type="int16_t" name="temperature" units="cdegC" invalid="INT16_MAX">Absolute pressure temperature. INT16_MAX if not supplied. Older implementations send 0, which cannot be distinguished from a real reading.</field>
       <extensions/>
       <field type="int16_t" name="temperature_press_diff" units="cdegC" invalid="0">Differential pressure temperature (0, if not available). Report values of 0 (or 1) as 1 cdegC.</field>
     </message>
