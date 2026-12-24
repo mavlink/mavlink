@@ -316,6 +316,13 @@ class CdegRangeTests(ConsistencyCheckTestCase):
             with self.subTest(attrs=attrs):
                 self.assertEqual(self.field_warnings(f'type="int16_t" units="cdeg" {attrs}'), [])
 
+    def test_lone_bound_away_from_zero_does_not_warn(self):
+        # A lone positive minValue, or a lone negative maxValue, leaves the
+        # range unbounded away from zero, so says nothing about its width
+        for attrs in ('minValue="100"', 'minValue="359"', 'maxValue="-100"', 'maxValue="-359"'):
+            with self.subTest(attrs=attrs):
+                self.assertEqual(self.field_warnings(f'type="int32_t" units="cdeg" {attrs}'), [])
+
     def test_other_units_do_not_warn(self):
         for units in ("deg", "cdeg/s"):
             with self.subTest(units=units):

@@ -142,13 +142,19 @@ def check_cdeg_range(file_name, label, element):
 
     A range that never goes beyond +-360 is taken to have been written in
     degrees, as it would be less than four degrees wide either side of zero.
-    Bounds of +-1 are ignored, as -1 is used to mean "not set"."""
+    Bounds of +-1 are ignored, as -1 is used to mean "not set". A lone
+    positive minValue, or a lone negative maxValue, leaves the range unbounded
+    away from zero, so says nothing about its width."""
     if element.get('units') != 'cdeg':
         return
 
     bounds = {attr: float(element.get(attr))
               for attr in ('minValue', 'maxValue') if element.get(attr) is not None}
     if not bounds:
+        return
+    if 'maxValue' not in bounds and bounds['minValue'] > 0:
+        return
+    if 'minValue' not in bounds and bounds['maxValue'] < 0:
         return
 
     if 1 < max(abs(value) for value in bounds.values()) <= 360:
