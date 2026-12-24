@@ -135,5 +135,9 @@
         }
     },
     "required":             [ "version", "parameters" ],
-    "additionalProperties": false
+    "additionalProperties": false,
+
+    "comment":  "Versions 1 and 2 require type on every parameter. Version 3 made it optional.",
+    "if":       { "properties": { "version": { "maximum": 2 } } },
+    "then":     { "properties": { "parameters": { "items": { "required": [ "name", "type" ] } } } }
 }
