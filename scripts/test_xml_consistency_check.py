@@ -396,6 +396,27 @@ class RangeFitsTypeTests(ConsistencyCheckTestCase):
             with self.subTest(attrs=attrs):
                 self.assertEqual(self.field_warnings(attrs), [])
 
+    def test_64_bit_limits_compare_exactly_however_written(self):
+        for attrs in ('type="int64_t" maxValue="9223372036854775807.0"',
+                      'type="int64_t" maxValue="9.223372036854775807e18"',
+                      'type="uint64_t" maxValue="18446744073709551615.0"'):
+            with self.subTest(attrs=attrs):
+                self.assertEqual(self.field_warnings(attrs), [])
+        for attrs, attr in (('type="int64_t" minValue="-9223372036854775809.0"', 'minValue'),
+                            ('type="int64_t" maxValue="9223372036854775808.0"', 'maxValue'),
+                            ('type="uint64_t" maxValue="18446744073709551616e0"', 'maxValue')):
+            with self.subTest(attrs=attrs):
+                messages = self.field_warnings(attrs)
+                self.assertEqual(len(messages), 1)
+                self.assertIn(f'{attr}=', messages[0])
+                self.assertIn("does not fit in type", messages[0])
+
+    def test_nan_bound_warns(self):
+        self.assertEqual(
+            self.field_warnings('type="uint8_t" maxValue="NaN"'),
+            ['test.xml: Message MY_MSG field value maxValue="NaN" does not fit in type: uint8_t'],
+        )
+
     def test_float_types_are_not_checked(self):
         for type in ("float", "double"):
             with self.subTest(type=type):

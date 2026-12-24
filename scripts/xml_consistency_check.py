@@ -11,6 +11,7 @@ import os
 import re
 import itertools
 import math
+from decimal import Decimal
 from datetime import datetime, timedelta, timezone
 
 from argparse import ArgumentParser, RawDescriptionHelpFormatter
@@ -117,9 +118,10 @@ def check_enum(enum, file_name):
 
 def check_range_fits_type(file_name, label, element):
     """The minValue and maxValue of a field must fit in its type. Bounds are
-    compared as integers where they are written as integers, as a float can't
-    hold the limits of the 64-bit types exactly. Fields of float type, and
-    command params (which have no type), are not checked."""
+    compared exactly, as Decimals, as a float can't hold the limits of the
+    64-bit types: 9223372036854775807.0 fits an int64_t, and
+    -9223372036854775809.0 doesn't. Fields of float type, and command params
+    (which have no type), are not checked."""
     type = (element.get('type') or '').split('[')[0]
     if type not in types:
         return
@@ -128,11 +130,9 @@ def check_range_fits_type(file_name, label, element):
         text = element.get(attr)
         if text is None:
             continue
-        try:
-            value = int(text)
-        except ValueError:
-            value = float(text)
-        if not types[type][0] <= value <= types[type][1]:
+        value = Decimal(text)
+        # a NaN can't be compared, and fits no integer type
+        if value.is_nan() or not types[type][0] <= value <= types[type][1]:
             warn(f'{file_name}: {label} {attr}="{text}" does not fit in type: {type}')
 
 
