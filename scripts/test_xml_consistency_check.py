@@ -816,6 +816,63 @@ class FilePathResolutionTests(ConsistencyCheckTestCase):
             self.assertNotIn("missing", output.getvalue())
 
 
+class EnumValueFormTests(ConsistencyCheckTestCase):
+    """Enum entry values follow mavschema.xsd: value is optional (mavparse
+    auto-numbers it), and explicit values can be decimal, hex, binary or 2**N."""
+
+    def test_auto_numbered_entries_follow_generator_numbering(self):
+        enum = parse_enum(
+            '<enum name="AUTO_ENUM">'
+            '<entry name="AUTO_A"/>'
+            '<entry name="AUTO_B"/>'
+            '<entry name="AUTO_C" value="5"/>'
+            '<entry name="AUTO_D"/>'
+            '</enum>'
+        )
+        decoded = check_enum(enum, "test.xml")
+        self.assertEqual(decoded["values"], [1, 2, 5, 6])
+
+    def test_power_of_two_explicit_values_are_parsed(self):
+        enum = parse_enum(
+            '<enum name="POW_ENUM" bitmask="true">'
+            '<entry name="POW_A" value="1"/>'
+            '<entry name="POW_B" value="2**3"/>'
+            '<entry name="POW_C" value="0x10"/>'
+            '</enum>'
+        )
+        decoded = check_enum(enum, "test.xml")
+        self.assertEqual(decoded["values"], [1, 8, 16])
+
+    def test_binary_and_zero_padded_decimal_values_are_parsed(self):
+        enum = parse_enum(
+            '<enum name="NOTATION_ENUM">'
+            '<entry name="NOTATION_A" value="007"/>'
+            '<entry name="NOTATION_B" value="0b1000"/>'
+            '</enum>'
+        )
+        decoded = check_enum(enum, "test.xml")
+        self.assertEqual(decoded["values"], [7, 8])
+
+    def test_main_accepts_auto_numbered_entries(self):
+        xml = (
+            '<mavlink><enums><enum name="AUTO_ENUM">'
+            '<entry name="AUTO_A"/><entry name="AUTO_B"/>'
+            '</enum></enums><messages><message id="42" name="AUTO_MSG">'
+            '<field type="uint8_t" name="mode" enum="AUTO_ENUM">desc</field>'
+            '</message></messages></mavlink>'
+        )
+        output = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "auto.xml")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(xml)
+            with mock.patch("sys.argv", [
+                        "xml_consistency_check.py", "-f", path, "--exception"
+                    ]), contextlib.redirect_stdout(output):
+                xml_consistency_check.main()
+        self.assertIn("0 new consistency warning(s)", output.getvalue())
+
+
 class EnumBitmaskEdgeCaseTests(ConsistencyCheckTestCase):
     """Edge cases in the bitmask detection heuristic."""
 
