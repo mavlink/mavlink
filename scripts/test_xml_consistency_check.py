@@ -272,6 +272,176 @@ class CmdParamRangeTests(ConsistencyCheckTestCase):
         )
 
 
+class CdegRangeTests(ConsistencyCheckTestCase):
+    """The range of a centidegree value must be in centidegrees too."""
+
+    def field_warnings(self, attrs):
+        field = parse_field(f'<field name="angle" {attrs}>desc</field>')
+        return self.warnings(check_field, "test.xml", "MY_MSG", field, {})
+
+    def test_range_in_degrees_warns(self):
+        # As first written for NAV_CONTROLLER_OUTPUT.nav_heading, when its
+        # units were changed from deg but its range was not
+        self.assertEqual(
+            self.field_warnings('type="uint16_t" units="cdeg" minValue="0" maxValue="359"'),
+            ['test.xml: Message MY_MSG field angle has units cdeg but minValue="0" maxValue="359" '
+             'looks like degrees (a full circle is 36000 cdeg)'],
+        )
+
+    def test_other_ranges_in_degrees_warn(self):
+        for attrs in ('minValue="0" maxValue="360"',
+                      'minValue="0" maxValue="359.99"',
+                      'minValue="-180" maxValue="180"',
+                      'minValue="-90" maxValue="90"',
+                      'minValue="-1" maxValue="359"',
+                      'maxValue="359"',
+                      'minValue="-180"'):
+            with self.subTest(attrs=attrs):
+                messages = self.field_warnings(f'type="int32_t" units="cdeg" {attrs}')
+                self.assertEqual(len(messages), 1)
+                self.assertIn("looks like degrees", messages[0])
+
+    def test_range_in_centidegrees_does_not_warn(self):
+        for attrs in ('type="uint16_t" minValue="0" maxValue="35999"',
+                      'type="uint16_t" minValue="0" maxValue="36000"',
+                      'type="int16_t" minValue="-18000" maxValue="18000"',
+                      'type="int16_t" minValue="-9000" maxValue="9000"',
+                      'type="float" minValue="0" maxValue="35999"',
+                      'type="uint16_t[4]" minValue="0" maxValue="35999"'):
+            with self.subTest(attrs=attrs):
+                self.assertEqual(self.field_warnings(f'units="cdeg" {attrs}'), [])
+
+    def test_no_range_or_only_a_limit_at_zero_or_unset_does_not_warn(self):
+        for attrs in ('', 'minValue="0"', 'minValue="-1"'):
+            with self.subTest(attrs=attrs):
+                self.assertEqual(self.field_warnings(f'type="int16_t" units="cdeg" {attrs}'), [])
+
+    def test_lone_bound_away_from_zero_does_not_warn(self):
+        # A lone positive minValue, or a lone negative maxValue, leaves the
+        # range unbounded away from zero, so says nothing about its width
+        for attrs in ('minValue="100"', 'minValue="359"', 'maxValue="-100"', 'maxValue="-359"'):
+            with self.subTest(attrs=attrs):
+                self.assertEqual(self.field_warnings(f'type="int32_t" units="cdeg" {attrs}'), [])
+
+    def test_other_units_do_not_warn(self):
+        for units in ("deg", "cdeg/s"):
+            with self.subTest(units=units):
+                self.assertEqual(
+                    self.field_warnings(f'type="uint16_t" units="{units}" minValue="0" maxValue="359"'), [])
+
+    def test_range_not_fitting_type_warns_once(self):
+        # 35999 is too big for the int16_t that was enough for degrees
+        self.assertEqual(
+            self.field_warnings('type="int16_t" units="cdeg" minValue="0" maxValue="35999"'),
+            ['test.xml: Message MY_MSG field angle maxValue="35999" does not fit in type: int16_t'],
+        )
+
+    def test_cmd_param(self):
+        param = parse_param('<param index="4" units="cdeg" minValue="0" maxValue="360">desc</param>')
+        self.assertEqual(
+            self.warnings(check_cmd_param, "test.xml", "MY_CMD", param, {}),
+            ['test.xml: Command MY_CMD param 4 has units cdeg but minValue="0" maxValue="360" '
+             'looks like degrees (a full circle is 36000 cdeg)'],
+        )
+        param = parse_param('<param index="4" units="cdeg" minValue="0" maxValue="36000">desc</param>')
+        self.assertEqual(self.warnings(check_cmd_param, "test.xml", "MY_CMD", param, {}), [])
+
+
+class RangeFitsTypeTests(ConsistencyCheckTestCase):
+    """The minValue and maxValue of a field must fit in its type."""
+
+    def field_warnings(self, attrs):
+        field = parse_field(f'<field name="value" {attrs}>desc</field>')
+        return self.warnings(check_field, "test.xml", "MY_MSG", field, {})
+
+    def test_max_too_big_warns(self):
+        self.assertEqual(
+            self.field_warnings('type="int16_t" minValue="0" maxValue="40000"'),
+            ['test.xml: Message MY_MSG field value maxValue="40000" does not fit in type: int16_t'],
+        )
+
+    def test_negative_min_in_unsigned_type_warns(self):
+        self.assertEqual(
+            self.field_warnings('type="uint8_t[4]" minValue="-1" maxValue="100"'),
+            ['test.xml: Message MY_MSG field value minValue="-1" does not fit in type: uint8_t'],
+        )
+
+    def test_both_bounds_outside_warn(self):
+        self.assertEqual(
+            self.field_warnings('type="int8_t" minValue="-1000" maxValue="1000"'),
+            ['test.xml: Message MY_MSG field value minValue="-1000" does not fit in type: int8_t',
+             'test.xml: Message MY_MSG field value maxValue="1000" does not fit in type: int8_t'],
+        )
+
+    def test_fractional_bound_outside_warns(self):
+        self.assertEqual(
+            self.field_warnings('type="uint8_t" maxValue="255.5"'),
+            ['test.xml: Message MY_MSG field value maxValue="255.5" does not fit in type: uint8_t'],
+        )
+
+    def test_ranges_that_fit_do_not_warn(self):
+        for attrs in ('type="int16_t" minValue="-1000" maxValue="1000"',
+                      'type="uint8_t" minValue="0" maxValue="255"',
+                      'type="uint8_t" minValue="1"',
+                      'type="uint8_t" maxValue="254"',
+                      'type="int16_t[18]" minValue="-4096" maxValue="4096"',
+                      'type="uint8_t" units="%" minValue="0" maxValue="100"'):
+            with self.subTest(attrs=attrs):
+                self.assertEqual(self.field_warnings(attrs), [])
+
+    def test_64_bit_limits_do_not_warn(self):
+        # As floats, both maxima round up past the type's limit
+        for attrs in ('type="int64_t" minValue="-9223372036854775808" maxValue="9223372036854775807"',
+                      'type="uint64_t" minValue="0" maxValue="18446744073709551615"'):
+            with self.subTest(attrs=attrs):
+                self.assertEqual(self.field_warnings(attrs), [])
+
+    def test_64_bit_limits_compare_exactly_however_written(self):
+        for attrs in ('type="int64_t" maxValue="9223372036854775807.0"',
+                      'type="int64_t" maxValue="9.223372036854775807e18"',
+                      'type="uint64_t" maxValue="18446744073709551615.0"'):
+            with self.subTest(attrs=attrs):
+                self.assertEqual(self.field_warnings(attrs), [])
+        for attrs, attr in (('type="int64_t" minValue="-9223372036854775809.0"', 'minValue'),
+                            ('type="int64_t" maxValue="9223372036854775808.0"', 'maxValue'),
+                            ('type="uint64_t" maxValue="18446744073709551616e0"', 'maxValue')):
+            with self.subTest(attrs=attrs):
+                messages = self.field_warnings(attrs)
+                self.assertEqual(len(messages), 1)
+                self.assertIn(f'{attr}=', messages[0])
+                self.assertIn("does not fit in type", messages[0])
+
+    def test_nan_bound_warns(self):
+        self.assertEqual(
+            self.field_warnings('type="uint8_t" maxValue="NaN"'),
+            ['test.xml: Message MY_MSG field value maxValue="NaN" does not fit in type: uint8_t'],
+        )
+
+    def test_unreadable_bound_warns(self):
+        # 1e1000000000000000000 is a valid xs:float, but too big for a Decimal
+        for text in ("abc", "1e1000000000000000000"):
+            with self.subTest(text=text):
+                self.assertEqual(
+                    self.field_warnings(f'type="uint8_t" maxValue="{text}"'),
+                    [f'test.xml: Message MY_MSG field value maxValue="{text}" could not be read as a number'],
+                )
+
+    def test_unreadable_cdeg_bound_warns_once(self):
+        self.assertEqual(
+            self.field_warnings('type="uint16_t" units="cdeg" minValue="0" maxValue="abc"'),
+            ['test.xml: Message MY_MSG field value maxValue="abc" could not be read as a number'],
+        )
+
+    def test_float_types_are_not_checked(self):
+        for type in ("float", "double"):
+            with self.subTest(type=type):
+                self.assertEqual(self.field_warnings(f'type="{type}" minValue="-1e30" maxValue="1e30"'), [])
+
+    def test_cmd_params_are_not_checked(self):
+        param = parse_param('<param index="1" minValue="-1e30" maxValue="1e30">desc</param>')
+        self.assertEqual(self.warnings(check_cmd_param, "test.xml", "MY_CMD", param, {}), [])
+
+
 class DeprecatedEnumReferenceTestCase(ConsistencyCheckTestCase):
     """A deprecated enum is skipped when the checker collects enums, so a
     reference to one is not found in `enums`. It still exists in the XML
