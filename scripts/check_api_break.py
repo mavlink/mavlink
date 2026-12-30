@@ -222,15 +222,27 @@ def _merge_base(ref: str) -> Optional[str]:
         return None
 
 
-def get_ci_event_base_sha() -> Optional[str]:
-    """Return the base commit SHA GitHub Actions computed for this run, if any.
+def _head_parents() -> List[str]:
+    """Return the parent SHAs of HEAD, or an empty list if git can't say."""
+    try:
+        output = subprocess.check_output(
+            ["git", "rev-list", "--parents", "-n", "1", "HEAD"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        )
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return []
+    return output.split()[1:]
 
-    For `pull_request`/`push` events this is authoritative: GitHub derives it
-    from the real PR/push relationship on its own servers, not from local
-    remotes, so it's correct even in a fork's CI with no `upstream` remote
-    and no risk of a stale local ref. Because of that, any failure to read it
-    here is a hard error rather than a silent fall-through to guessing -
-    getting the base wrong in CI is exactly what this must avoid.
+
+def get_ci_event_base_sha() -> Optional[str]:
+    """Return the base commit SHA GitHub Actions gives for this run, if any.
+
+    For `pull_request`/`push` events this comes from the event payload and the
+    checkout, not from local remotes, so it's correct even in a fork's CI with
+    no `upstream` remote and no risk of a stale local ref. Because of that, any
+    failure to read it here is a hard error rather than a silent fall-through
+    to guessing - getting the base wrong in CI is exactly what this must avoid.
 
     Returns None for triggers with no such payload (e.g. workflow_dispatch),
     or when not running in GitHub Actions at all, so callers fall back to the
@@ -254,7 +266,14 @@ def get_ci_event_base_sha() -> Optional[str]:
         )
 
     if event_name == "pull_request":
-        sha = event.get("pull_request", {}).get("base", {}).get("sha")
+        pull_request = event.get("pull_request", {})
+        # HEAD is normally GitHub's test merge of the PR into the base branch. The
+        # payload's base.sha can be older than the base side of that merge,
+        # which would report other people's changes as part of this PR.
+        parents = _head_parents()
+        if len(parents) == 2 and parents[1] == pull_request.get("head", {}).get("sha"):
+            return parents[0]
+        sha = pull_request.get("base", {}).get("sha")
         if not sha:
             raise RuntimeError(
                 "Running in CI for a pull_request event but 'pull_request.base.sha' "
@@ -280,7 +299,7 @@ def get_base_commit(base_override: Optional[str] = None) -> str:
 
     Checks in order:
     1. Explicit --base override - required to resolve; errors if it doesn't.
-    2. The GitHub Actions event payload (pull_request.base.sha / push.before) -
+    2. The GitHub Actions event (see get_ci_event_base_sha) -
        authoritative when present; errors rather than falling through, since
        this is the path that CI correctness depends on.
     3. Local/manual use only: a best-effort guess across common remote and

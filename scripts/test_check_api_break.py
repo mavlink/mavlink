@@ -584,6 +584,59 @@ class BaseCommitTests(unittest.TestCase):
                 res = check_api_break.get_base_commit()
                 self.assertEqual(res, "cafebabe")
 
+    def test_ci_pull_request_uses_the_base_side_of_the_test_merge(self):
+        # CI checks out a merge of the PR head into the current base branch,
+        # while pull_request.base.sha can be older. Diffing from the older
+        # commit reports other PRs' changes as this PR's.
+        from unittest.mock import patch
+        import json
+        import subprocess
+        import tempfile
+
+        def fake_check_output(cmd, **kwargs):
+            if cmd[:2] == ["git", "rev-list"]:
+                return "3333333 2222222 1111111\n"
+            if cmd[:3] == ["git", "merge-base", "2222222"]:
+                return "2222222\n"
+            raise subprocess.CalledProcessError(1, cmd)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            event_path = os.path.join(tmp, "event.json")
+            with open(event_path, "w", encoding="utf-8") as f:
+                json.dump({"pull_request": {"base": {"sha": "0000aaa"}, "head": {"sha": "1111111"}}}, f)
+
+            env = {"GITHUB_EVENT_PATH": event_path, "GITHUB_EVENT_NAME": "pull_request"}
+            with patch.dict(os.environ, env), \
+                 patch("subprocess.check_output", side_effect=fake_check_output):
+                res = check_api_break.get_base_commit()
+                self.assertEqual(res, "2222222")
+
+    def test_ci_pull_request_head_checkout_keeps_the_payload_base(self):
+        # HEAD is the PR head itself here and happens to be a merge commit,
+        # so its first parent is not the base branch.
+        from unittest.mock import patch
+        import json
+        import subprocess
+        import tempfile
+
+        def fake_check_output(cmd, **kwargs):
+            if cmd[:2] == ["git", "rev-list"]:
+                return "1111111 4444444 5555555\n"
+            if cmd[:3] == ["git", "merge-base", "0000aaa"]:
+                return "0000aaa\n"
+            raise subprocess.CalledProcessError(1, cmd)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            event_path = os.path.join(tmp, "event.json")
+            with open(event_path, "w", encoding="utf-8") as f:
+                json.dump({"pull_request": {"base": {"sha": "0000aaa"}, "head": {"sha": "1111111"}}}, f)
+
+            env = {"GITHUB_EVENT_PATH": event_path, "GITHUB_EVENT_NAME": "pull_request"}
+            with patch.dict(os.environ, env), \
+                 patch("subprocess.check_output", side_effect=fake_check_output):
+                res = check_api_break.get_base_commit()
+                self.assertEqual(res, "0000aaa")
+
     def test_ci_push_before_sha_used(self):
         from unittest.mock import patch
         import json
