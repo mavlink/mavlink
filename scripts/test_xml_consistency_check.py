@@ -816,6 +816,161 @@ class FilePathResolutionTests(ConsistencyCheckTestCase):
             self.assertNotIn("missing", output.getvalue())
 
 
+class EnumValueFormTests(ConsistencyCheckTestCase):
+    """Enum entry values follow mavschema.xsd: value is optional (mavparse
+    auto-numbers it), and explicit values can be decimal, hex, binary or 2**N."""
+
+    def test_auto_numbered_entries_follow_generator_numbering(self):
+        enum = parse_enum(
+            '<enum name="AUTO_ENUM">'
+            '<entry name="AUTO_A"/>'
+            '<entry name="AUTO_B"/>'
+            '<entry name="AUTO_C" value="5"/>'
+            '<entry name="AUTO_D"/>'
+            '</enum>'
+        )
+        decoded = check_enum(enum, "test.xml")
+        self.assertEqual(decoded["values"], [1, 2, 5, 6])
+        self.assertEqual(decoded["autovalues"], [True, True, False, True])
+
+    def test_power_of_two_explicit_values_are_parsed(self):
+        enum = parse_enum(
+            '<enum name="POW_ENUM" bitmask="true">'
+            '<entry name="POW_A" value="1"/>'
+            '<entry name="POW_B" value="2**3"/>'
+            '<entry name="POW_C" value="0x10"/>'
+            '</enum>'
+        )
+        decoded = check_enum(enum, "test.xml")
+        self.assertEqual(decoded["values"], [1, 8, 16])
+
+    def test_binary_and_zero_padded_decimal_values_are_parsed(self):
+        enum = parse_enum(
+            '<enum name="NOTATION_ENUM">'
+            '<entry name="NOTATION_A" value="007"/>'
+            '<entry name="NOTATION_B" value="0b1000"/>'
+            '</enum>'
+        )
+        decoded = check_enum(enum, "test.xml")
+        self.assertEqual(decoded["values"], [7, 8])
+
+    def test_main_accepts_auto_numbered_entries(self):
+        xml = (
+            '<mavlink><enums><enum name="AUTO_ENUM">'
+            '<entry name="AUTO_A"/><entry name="AUTO_B"/>'
+            '</enum></enums><messages><message id="42" name="AUTO_MSG">'
+            '<field type="uint8_t" name="mode" enum="AUTO_ENUM">desc</field>'
+            '</message></messages></mavlink>'
+        )
+        output = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "auto.xml")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(xml)
+            with mock.patch("sys.argv", [
+                        "xml_consistency_check.py", "-f", path, "--exception"
+                    ]), contextlib.redirect_stdout(output):
+                xml_consistency_check.main()
+        self.assertIn("0 new consistency warning(s)", output.getvalue())
+
+
+class EnumAutoNumberMergeTests(ConsistencyCheckTestCase):
+    def _write(self, tmp, files):
+        paths = []
+        for name, content in files.items():
+            path = os.path.join(tmp, name)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(content)
+            paths.append(path)
+        return paths
+
+    def _run_main(self, files, expect_error=False):
+        output = io.StringIO()
+        with mock.patch("sys.argv", [
+                    "xml_consistency_check.py", "-f", *files, "--exception"
+                ]), contextlib.redirect_stdout(output):
+            if expect_error:
+                with self.assertRaises(Exception):
+                    xml_consistency_check.main()
+            else:
+                xml_consistency_check.main()
+        return output.getvalue()
+
+    def test_auto_numbered_entry_extends_included_enum(self):
+        base = (
+            '<mavlink><enums><enum name="MY_ENUM">'
+            '<entry name="OLD_A" value="0"/>'
+            '<entry name="OLD_B" value="1"/>'
+            '<entry name="OLD_C" value="2"/>'
+            '</enum></enums></mavlink>'
+        )
+        custom = (
+            '<mavlink><include>base.xml</include>'
+            '<enums><enum name="MY_ENUM"><entry name="NEW_A"/></enum></enums>'
+            '<messages><message id="60000" name="TEST_MSG">'
+            '<field type="uint8_t" name="mode" enum="MY_ENUM">desc</field>'
+            '</message></messages></mavlink>'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            base_path, custom_path = self._write(tmp, {
+                "base.xml": base,
+                "custom.xml": custom,
+            })
+            for files in ([base_path, custom_path], [custom_path, base_path]):
+                with self.subTest(files=files):
+                    output = self._run_main(files)
+                    self.assertIn("0 new consistency warning(s)", output)
+
+    def test_auto_numbered_entry_extends_included_enum_range(self):
+        base = (
+            '<mavlink><enums><enum name="MY_ENUM">'
+            '<entry name="OLD_A" value="0"/>'
+            '<entry name="OLD_MAX" value="255"/>'
+            '</enum></enums></mavlink>'
+        )
+        custom = (
+            '<mavlink><include>base.xml</include>'
+            '<enums><enum name="MY_ENUM"><entry name="NEW_A"/></enum></enums>'
+            '<messages><message id="60000" name="TEST_MSG">'
+            '<field type="uint8_t" name="mode" enum="MY_ENUM">desc</field>'
+            '</message></messages></mavlink>'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            base_path, custom_path = self._write(tmp, {
+                "base.xml": base,
+                "custom.xml": custom,
+            })
+            output = self._run_main([base_path, custom_path], expect_error=True)
+        self.assertIn(
+            "field mode enum MY_ENUM does not fit in type: uint8_t",
+            output,
+        )
+
+    def test_explicit_duplicate_values_across_included_enum_warn(self):
+        base = (
+            '<mavlink><enums><enum name="MY_ENUM">'
+            '<entry name="OLD_A" value="0"/>'
+            '<entry name="OLD_B" value="1"/>'
+            '</enum></enums></mavlink>'
+        )
+        custom = (
+            '<mavlink><include>base.xml</include>'
+            '<enums><enum name="MY_ENUM">'
+            '<entry name="NEW_A" value="1"/>'
+            '</enum></enums>'
+            '<messages><message id="60000" name="TEST_MSG">'
+            '<field type="uint8_t" name="mode" enum="MY_ENUM">desc</field>'
+            '</message></messages></mavlink>'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            base_path, custom_path = self._write(tmp, {
+                "base.xml": base,
+                "custom.xml": custom,
+            })
+            output = self._run_main([base_path, custom_path], expect_error=True)
+        self.assertIn("Enum: MY_ENUM has conflicting values", output)
+
+
 class EnumBitmaskEdgeCaseTests(ConsistencyCheckTestCase):
     """Edge cases in the bitmask detection heuristic."""
 
