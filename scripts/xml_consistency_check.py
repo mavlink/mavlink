@@ -91,6 +91,7 @@ def check_enum(enum, file_name):
         raise Exception(f"{file_name}: No name for Enum: {enum}")
 
     values = []
+    autovalues = []
     enumEntries = enum.find_all('entry')
     highest_value = 0
     for entry in enumEntries:
@@ -98,10 +99,13 @@ def check_enum(enum, file_name):
         if raw_value is None:
             # mavparse auto-numbers entries without value as previous highest + 1.
             value = highest_value + 1
+            autovalue = True
         else:
             value = parse_entry_value(raw_value)
+            autovalue = False
         highest_value = max(highest_value, value)
         values.append(value)
+        autovalues.append(autovalue)
 
     # Check for duplicate values
     for a, b in itertools.combinations(values, 2):
@@ -135,7 +139,7 @@ def check_enum(enum, file_name):
         if bitmask and overlap:
             warn(f"{file_name}: Enum: {name} should be not be a marked as bitmask")
 
-    return {"name": name, "bitmask": bitmask, "values": values}
+    return {"name": name, "bitmask": bitmask, "values": values, "autovalues": autovalues}
 
 
 def check_field(file_name, msg_name, field, enums, deprecated_enums=frozenset()):
@@ -350,6 +354,66 @@ def included_enum_names(source_dir, file_name, seen=None):
     return names
 
 
+def loaded_include_order(xml, paths, source_dir):
+    """Order loaded files so an including file precedes the files it includes."""
+    keys = list(xml)
+    by_path = {
+        os.path.normpath(os.path.abspath(path)): key
+        for key, path in paths.items()
+    }
+    incoming = {key: 0 for key in keys}
+    edges = {key: [] for key in keys}
+    for key in keys:
+        file_dir = os.path.dirname(os.path.abspath(paths[key]))
+        for include in xml[key].find_all('include'):
+            included = include.text.strip()
+            inc_path = os.path.join(file_dir, included)
+            if not os.path.isfile(inc_path):
+                inc_path = os.path.join(source_dir, included)
+            target = by_path.get(os.path.normpath(os.path.abspath(inc_path)))
+            if target and target != key and target not in edges[key]:
+                edges[key].append(target)
+                incoming[target] += 1
+    order = []
+    remaining = keys[:]
+    while remaining:
+        ready = next((key for key in remaining if incoming[key] == 0), None)
+        if ready is None:
+            order.extend(remaining)
+            break
+        remaining.remove(ready)
+        order.append(ready)
+        for target in edges[ready]:
+            incoming[target] -= 1
+    return order
+
+
+def merge_enum_declarations(declarations):
+    """Move auto-numbered entries across declarations like mavparse.merge_enums."""
+    entries = []
+    merged_start = None
+    merged_highest = None
+    for decl in declarations:
+        values = decl["values"]
+        if not values:
+            continue
+        other_start = min(values)
+        other_highest = max([0] + values)
+        if merged_start is None:
+            merged_start = other_start
+            merged_highest = other_highest
+        elif merged_start <= other_highest and merged_highest >= other_start:
+            for record in entries:
+                if record[0] and record[1] <= other_highest:
+                    record[1] = other_highest + 1
+                    other_highest = record[1]
+        for index, (value, auto) in enumerate(zip(values, decl["autovalues"])):
+            entries.append([auto, value, decl, index])
+    for auto, value, decl, index in entries:
+        if auto:
+            decl["values"][index] = value
+
+
 def main():
     description = """
 XML consistency parser.
@@ -458,9 +522,22 @@ so that CI can gate on new warnings while tolerating ones we can't fix yet.
                     key], 'enum': [decoded], 'used': False}
 
     # Check for enums declared in multiple locations
+    file_rank = {
+        key: index for index, key in enumerate(
+            loaded_include_order(xml, paths, source_dir))
+    }
     for name in all_enums:
         # Combine results
         enum = all_enums[name]
+
+        if len(enum['enum']) > 1:
+            combined = sorted(
+                zip(enum['file'], enum['enum']),
+                key=lambda pair: file_rank.get(pair[0], len(file_rank)),
+            )
+            enum['file'] = [pair[0] for pair in combined]
+            enum['enum'] = [pair[1] for pair in combined]
+            merge_enum_declarations(enum['enum'])
 
         # Combine file names
         enum['file'] = ", ".join(enum['file'])
